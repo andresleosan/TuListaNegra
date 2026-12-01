@@ -72,3 +72,11 @@ Las preguntas abiertas están al final.
    producto. Se construye solo con visto bueno escrito. Si se aprueba, el identificador sería un HMAC con clave secreta
    y nunca mostraría datos de otra tienda.
 9. **Festivo de la Ley 2578 de 2026:** confirmar el 9 de julio, trasladado a lunes. Hoy está incluido por prudencia.
+10. **Uso fuera de Colombia (agregado 2026-12-01):** la app ya deja registrar tiendas y deudores con celular de otros países
+    (Venezuela, Ecuador, Perú, Panamá, México, Chile, Argentina, Brasil, Costa Rica, EE. UU./Canadá/Rep. Dominicana y España).
+    Las reglas de cobro siguen siendo solo de Colombia: hora de Bogotá, festivos colombianos y pesos. Preguntas: ¿se puede
+    ofrecer el servicio a tiendas que cobran a deudores en otro país con estos términos y esta política de datos? ¿Qué
+    normas de datos personales y de cobranza de cada país aplican al deudor que vive allí (por ejemplo, la de España o la
+    de la Unión Europea)? ¿Hay que limitar los países hasta tener esa respuesta? Mientras tanto, la prueba piloto es de
+    correos invitados y el registro abierto está apagado (`SIGNUP_READY=0`).
+

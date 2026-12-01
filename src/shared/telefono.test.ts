@@ -44,6 +44,12 @@ test.each([
   ['BR', '011 91234 5678', '+5511912345678'],
   ['MX', '55 1234 5678', '+525512345678'],
   ['CO', '57 300 123 4567', '+573001234567'],
+  ['AR', '11 1234 5678', '+5491112345678'],
+  ['AR', '011 1234 5678', '+5491112345678'],
+  ['AR', '+54 9 11 1234 5678', '+5491112345678'],
+  ['AR', '+54 11 1234 5678', '+5491112345678'],
+  ['AR', '54 9 11 1234 5678', '+5491112345678'],
+  ['AR', '351 123 4567', '+5493511234567'],
 ])('%s: acepta «%s» y lo deja en E.164', (iso, entrada, esperado) => {
   expect(normalizarTelefono(iso, entrada)).toBe(esperado);
 });
@@ -55,6 +61,8 @@ test.each([
   ['US', '305 123 456', 'le falta un dígito'],
   ['CO', '612 345 678', 'número español con país Colombia'],
   ['PA', '+34 6123 4567', 'prefijo de otro país'],
+  ['AR', '11 1234 567', 'le falta un dígito'],
+  ['AR', '11 15 1234 5678', 'con el 15 de celular: se escribe sin él'],
   ['XX', '612 345 678', 'país que no existe'],
   ['ES', '612 345 67a', 'con letras'],
 ])('%s: rechaza «%s» (%s)', (iso, entrada) => {
@@ -73,6 +81,8 @@ test('todo número que sale de la lista cumple el E.164 que exige el servidor', 
 test('formato y errores por país', () => {
   expect(formatoTelefono('+573001234567')).toBe('+57 300 123 4567');
   expect(formatoTelefono('+34612345678')).toBe('+34 612345678');
+  expect(formatoTelefono('+5491112345678')).toBe('+54 9 1112345678');
+  expect(partirTelefono('+5491112345678')?.nacional).toBe('1112345678');
   expect(formatoTelefono('+999123')).toBe('+999123');
   expect(errorTelefono('CO')).toBe('Debe ser un celular de Colombia: 10 dígitos que empiezan por 3. Ejemplo: 300 123 4567.');
   expect(errorTelefono('ES')).toBe('Escribe el celular como se marca en España, sin el +34. Ejemplo: 612 345 678.');

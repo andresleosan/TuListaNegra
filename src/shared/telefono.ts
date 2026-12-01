@@ -14,10 +14,13 @@ export type Pais = {
   empieza?: string;
   /** En ese país se marca un 0 antes del número dentro del país; se quita al guardar. */
   cero?: true;
+  /** Dígito que WhatsApp pone entre el prefijo y el número en los móviles (Argentina: +54 9 …); se añade al guardar. */
+  movil?: string;
 };
 
 // ponytail: lista corta a mano, sin librería de teléfonos. Para cualquier otro país hay que añadir una fila.
-// Rep. Dominicana usa +1 como EE. UU. Argentina no está: su móvil lleva un 9 tras el +54 y no se verificó cómo lo abre wa.me.
+// Rep. Dominicana usa +1 como EE. UU. Argentina: se guarda +54 9 + área + número (así lo muestra WhatsApp); sin verificar
+// con un número real cómo lo abre wa.me ni cómo llega `from` de Meta.
 export const PAISES: readonly Pais[] = [
   { iso: 'CO', nombre: 'Colombia', codigo: '57', largo: [10, 10], ejemplo: '300 123 4567', empieza: '3' },
   { iso: 'VE', nombre: 'Venezuela', codigo: '58', largo: [10, 10], ejemplo: '414 123 4567', cero: true },
@@ -26,6 +29,7 @@ export const PAISES: readonly Pais[] = [
   { iso: 'PA', nombre: 'Panamá', codigo: '507', largo: [8, 8], ejemplo: '6123 4567' },
   { iso: 'MX', nombre: 'México', codigo: '52', largo: [10, 10], ejemplo: '55 1234 5678' },
   { iso: 'CL', nombre: 'Chile', codigo: '56', largo: [9, 9], ejemplo: '9 1234 5678' },
+  { iso: 'AR', nombre: 'Argentina', codigo: '54', largo: [10, 10], ejemplo: '11 1234 5678', cero: true, movil: '9' },
   { iso: 'BR', nombre: 'Brasil', codigo: '55', largo: [10, 11], ejemplo: '11 91234 5678', cero: true },
   { iso: 'CR', nombre: 'Costa Rica', codigo: '506', largo: [8, 8], ejemplo: '8312 3456' },
   { iso: 'US', nombre: 'EE. UU., Canadá y Rep. Dominicana', codigo: '1', largo: [10, 10], ejemplo: '305 123 4567' },
@@ -53,8 +57,9 @@ export function normalizarTelefono(iso: string, entrada: string): string | null 
     digitos = digitos.slice(pais.codigo.length); // escribió el prefijo sin «+»
   }
   if (pais.cero && digitos.startsWith('0')) digitos = digitos.slice(1);
+  if (pais.movil && digitos.length === max + 1 && digitos.startsWith(pais.movil)) digitos = digitos.slice(1); // ya traía el 9 de móvil
   if (digitos.length < min || digitos.length > max || (pais.empieza && !digitos.startsWith(pais.empieza))) return null;
-  return `+${pais.codigo}${digitos}`;
+  return `+${pais.codigo}${pais.movil ?? ''}${digitos}`;
 }
 
 /** Celular de Colombia (`+573XXXXXXXXX`). */
@@ -64,7 +69,9 @@ export const normalizarTelefonoCO = (entrada: string): string | null => normaliz
 export function partirTelefono(e164: string): { pais: Pais; nacional: string } | null {
   const digitos = e164.replace(/^\+/, '');
   const pais = [...PAISES].sort((a, b) => b.codigo.length - a.codigo.length).find((p) => digitos.startsWith(p.codigo));
-  return pais ? { pais, nacional: digitos.slice(pais.codigo.length) } : null;
+  if (!pais) return null;
+  const resto = digitos.slice(pais.codigo.length);
+  return { pais, nacional: pais.movil && resto.startsWith(pais.movil) ? resto.slice(1) : resto };
 }
 
 /** «+57 300 123 4567» para Colombia; «+34 612345678» para el resto. */
@@ -72,7 +79,7 @@ export function formatoTelefono(e164: string): string {
   const partido = partirTelefono(e164);
   if (!partido) return e164;
   const { pais, nacional } = partido;
-  return pais.iso === 'CO' ? `+57 ${nacional.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3')}` : `+${pais.codigo} ${nacional}`;
+  return pais.iso === 'CO' ? `+57 ${nacional.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3')}` : `+${pais.codigo} ${pais.movil ? `${pais.movil} ` : ''}${nacional}`;
 }
 
 /** Mensaje de error del campo de teléfono: qué falta y un ejemplo. */
