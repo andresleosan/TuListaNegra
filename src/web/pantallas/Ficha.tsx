@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { type DeudorDetalle, TIPOS_DOCUMENTO } from '../../shared/deudor';
 import { formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
-import { normalizarTelefonoCO } from '../../shared/telefono';
+import { errorTelefono, formatoTelefono, normalizarTelefono, partirTelefono } from '../../shared/telefono';
 import { type AbonoRevisado, api, type EnvioDeudor, ErrorApi, type Negocio } from '../api';
 import { refrescarCartera } from '../cartera';
 import { Enlace } from '../ruta';
@@ -9,6 +9,7 @@ import { Aviso } from '../ui/Aviso';
 import { Boton } from '../ui/Boton';
 import { BotonCobrar } from '../ui/BotonCobrar';
 import { Campo } from '../ui/Campo';
+import { CampoTelefono } from '../ui/CampoTelefono';
 import { Monto } from '../ui/Monto';
 import { RevisarAbono } from '../ui/RevisarAbono';
 import { type EstadoSello, Sello } from '../ui/Sello';
@@ -42,7 +43,12 @@ const fechaCorta = (ms: number) =>
 const fechaDia = (ms: number) => new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }).format(ms);
 
 /** `+573001234567` → `300 123 4567`. */
-const telefonoLocal = (e164: string) => e164.replace(/^\+57(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3');
+const telefonoLocal = (e164: string) => (e164.startsWith('+57') ? e164.replace(/^\+57(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3') : formatoTelefono(e164));
+/** El número como se escribe dentro de su país, sin prefijo (para el campo de edición). */
+const numeroNacional = (e164: string) => {
+  const partido = partirTelefono(e164);
+  return partido ? (partido.pais.iso === 'CO' ? telefonoLocal(e164) : partido.nacional) : e164;
+};
 
 const ESTADO_PENDIENTE = { PENDIENTE_VERIFICACION_WHATSAPP: 'Por verificar', RECHAZADO: 'Rechazado' } as const;
 
@@ -134,13 +140,13 @@ function Recibo({ negocio, deudor, movimiento, alCerrar }: { negocio: Negocio; d
   );
 }
 
-type Formulario = { full_name: string; alias_reference: string; whatsapp_phone: string; doc_type: string; doc_number: string; credit_limit_cop: string };
+type Formulario = { full_name: string; alias_reference: string; pais: string; whatsapp_phone: string; doc_type: string; doc_number: string; credit_limit_cop: string };
 type Errores = Partial<Record<keyof Formulario, string>>;
 
 function revisar(f: Formulario): Errores {
   const e: Errores = {};
   if (!f.full_name.trim()) e.full_name = 'Escribe el nombre o el apodo.';
-  if (f.whatsapp_phone.trim() && !normalizarTelefonoCO(f.whatsapp_phone)) e.whatsapp_phone = 'Debe ser un celular de Colombia: 10 dígitos que empiezan por 3. Ejemplo: 300 123 4567.';
+  if (f.whatsapp_phone.trim() && !normalizarTelefono(f.pais, f.whatsapp_phone)) e.whatsapp_phone = errorTelefono(f.pais);
   const doc = f.doc_number.replace(/[\s.-]/g, '');
   if (doc && !/^[0-9A-Za-z]{4,15}$/.test(doc)) e.doc_number = 'Escribe entre 4 y 15 letras o números, sin puntos.';
   if (doc && !f.doc_type) e.doc_type = 'Elige el tipo de documento.';
@@ -149,11 +155,12 @@ function revisar(f: Formulario): Errores {
   return e;
 }
 
-function Editar({ deudor, alGuardar, alCancelar }: { deudor: Deudor; alGuardar: (d: Deudor) => void; alCancelar: () => void }) {
+function Editar({ deudor, paisPorDefecto, alGuardar, alCancelar }: { deudor: Deudor; paisPorDefecto: string; alGuardar: (d: Deudor) => void; alCancelar: () => void }) {
   const [f, setF] = useState<Formulario>({
     full_name: deudor.full_name,
     alias_reference: deudor.alias_reference ?? '',
-    whatsapp_phone: deudor.whatsapp_phone ? telefonoLocal(deudor.whatsapp_phone) : '',
+    pais: (deudor.whatsapp_phone && partirTelefono(deudor.whatsapp_phone)?.pais.iso) || paisPorDefecto,
+    whatsapp_phone: deudor.whatsapp_phone ? numeroNacional(deudor.whatsapp_phone) : '',
     doc_type: deudor.doc_type ?? '',
     doc_number: deudor.doc_number ?? '',
     credit_limit_cop: deudor.credit_limit_cop === null ? '' : String(deudor.credit_limit_cop),
@@ -180,7 +187,7 @@ function Editar({ deudor, alGuardar, alCancelar }: { deudor: Deudor; alGuardar: 
           cuerpo: {
             full_name: f.full_name.trim(),
             alias_reference: f.alias_reference.trim() || null,
-            whatsapp_phone: f.whatsapp_phone.trim() ? normalizarTelefonoCO(f.whatsapp_phone) : null,
+            whatsapp_phone: f.whatsapp_phone.trim() ? normalizarTelefono(f.pais, f.whatsapp_phone) : null,
             doc_type: doc ? f.doc_type : null,
             doc_number: doc || null,
             credit_limit_cop: tope ? Number(tope) : null,
@@ -214,12 +221,12 @@ function Editar({ deudor, alGuardar, alCancelar }: { deudor: Deudor; alGuardar: 
         onChange={(e) => cambiar('alias_reference', e.target.value)}
         error={errores.alias_reference}
       />
-      <Campo
+      <CampoTelefono
         id="ficha-whatsapp_phone"
         etiqueta="WhatsApp (opcional)"
-        ayuda="Para cobrarle por WhatsApp. Ejemplo: 300 123 4567."
-        type="tel"
-        inputMode="tel"
+        ayuda="Para cobrarle por WhatsApp."
+        pais={f.pais}
+        alCambiarPais={(pais) => cambiar('pais', pais)}
         value={f.whatsapp_phone}
         onChange={(e) => cambiar('whatsapp_phone', e.target.value)}
         error={errores.whatsapp_phone}
@@ -497,7 +504,7 @@ export function Ficha({ negocio, id }: { negocio: Negocio; id: string }) {
           <h2 id="ficha-datos">Datos</h2>
           <Tarjeta>
             {editando ? (
-              <Editar deudor={deudor} alGuardar={(d) => (actualizado(d), setEditando(false))} alCancelar={() => setEditando(false)} />
+              <Editar deudor={deudor} paisPorDefecto={partirTelefono(negocio.whatsapp_phone ?? '')?.pais.iso ?? 'CO'} alGuardar={(d) => (actualizado(d), setEditando(false))} alCancelar={() => setEditando(false)} />
             ) : (
               <div className="ficha__bloque">
                 <dl className="ficha__lista">

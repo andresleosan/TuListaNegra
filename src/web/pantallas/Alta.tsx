@@ -1,26 +1,23 @@
 import { type FormEvent, useState } from 'react';
-import { normalizarTelefonoCO } from '../../shared/telefono';
+import { errorTelefono, normalizarTelefono } from '../../shared/telefono';
 import { api, ErrorApi, type Negocio } from '../api';
+import { Enlace } from '../ruta';
 import { Aviso } from '../ui/Aviso';
 import { Boton } from '../ui/Boton';
 import { Campo } from '../ui/Campo';
+import { CampoTelefono } from '../ui/CampoTelefono';
 import { Casilla } from '../ui/Casilla';
 import { Progreso } from '../ui/Progreso';
 import { Hoja } from './Hoja';
 
-type Datos = { name: string; whatsapp_phone: string; acepta_terminos: boolean };
-type CampoAlta = keyof Datos;
+type Datos = { name: string; pais: string; whatsapp_phone: string; acepta_terminos: boolean };
+type CampoAlta = Exclude<keyof Datos, 'pais'>;
 
 // Cada mensaje dice qué falta y cómo arreglarlo. Las mismas reglas las vuelve a aplicar el servidor.
-const REVISAR: { [C in CampoAlta]: (valor: Datos[C]) => string | null } = {
+const REVISAR: { [C in CampoAlta]: (valor: Datos[C], datos: Datos) => string | null } = {
   name: (v) =>
     v.trim().length < 2 ? 'Escribe el nombre de tu tienda (mínimo 2 letras).' : v.trim().length > 80 ? 'El nombre es muy largo: déjalo en 80 letras o menos.' : null,
-  whatsapp_phone: (v) =>
-    !v.trim()
-      ? 'Escribe el número de WhatsApp de la tienda.'
-      : normalizarTelefonoCO(v)
-        ? null
-        : 'Debe ser un celular de Colombia: 10 dígitos que empiezan por 3. Ejemplo: 300 123 4567.',
+  whatsapp_phone: (v, d) => (!v.trim() ? 'Escribe el número de WhatsApp de la tienda.' : normalizarTelefono(d.pais, v) ? null : errorTelefono(d.pais)),
   acepta_terminos: (v) => (v ? null : 'Marca la casilla para aceptar y poder empezar.'),
 };
 const ORDEN: CampoAlta[] = ['name', 'whatsapp_phone', 'acepta_terminos'];
@@ -31,21 +28,30 @@ type Props = {
   /** La cuenta ya tenía tienda: hay que volver a cargarla. */
   alRecargar: () => void;
   alSalir: () => void;
+  /** Una cuenta superadministradora sin tienda no ve el menú de la tienda: aquí le queda la entrada a la Consola. */
+  esSuperadmin?: boolean;
 };
 
 /** Alta de la tienda con prueba de 72 h. Con sesión pero sin negocio. */
-export function Alta({ correo, alCrear, alRecargar, alSalir }: Props) {
-  const [datos, setDatos] = useState<Datos>({ name: '', whatsapp_phone: '', acepta_terminos: false });
+export function Alta({ correo, alCrear, alRecargar, alSalir, esSuperadmin = false }: Props) {
+  const [datos, setDatos] = useState<Datos>({ name: '', pais: 'CO', whatsapp_phone: '', acepta_terminos: false });
   const [errores, setErrores] = useState<Partial<Record<CampoAlta, string | null>>>({});
   const [fallo, setFallo] = useState<ErrorApi | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  const revisar = <C extends CampoAlta>(campo: C, valor: Datos[C]) => setErrores((e) => ({ ...e, [campo]: REVISAR[campo](valor) }));
+  const revisar = <C extends CampoAlta>(campo: C, valor: Datos[C], actuales: Datos = datos) =>
+    setErrores((e) => ({ ...e, [campo]: REVISAR[campo](valor, actuales) }));
 
   function cambiar<C extends CampoAlta>(campo: C, valor: Datos[C]) {
     setDatos((d) => ({ ...d, [campo]: valor }));
     // Un error ya mostrado se quita en cuanto se corrige; uno nuevo espera a que se salga del campo.
-    if (errores[campo]) revisar(campo, valor);
+    if (errores[campo]) revisar(campo, valor, { ...datos, [campo]: valor });
+  }
+
+  // Al cambiar de país, un error ya mostrado en el número se vuelve a revisar con el país nuevo.
+  function cambiarPais(pais: string) {
+    setDatos((d) => ({ ...d, pais }));
+    if (errores.whatsapp_phone) revisar('whatsapp_phone', datos.whatsapp_phone, { ...datos, pais });
   }
 
   const marcar = (campo: CampoAlta, mensaje: string) => {
@@ -55,7 +61,7 @@ export function Alta({ correo, alCrear, alRecargar, alSalir }: Props) {
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    const hallados = { name: REVISAR.name(datos.name), whatsapp_phone: REVISAR.whatsapp_phone(datos.whatsapp_phone), acepta_terminos: REVISAR.acepta_terminos(datos.acepta_terminos) };
+    const hallados = { name: REVISAR.name(datos.name, datos), whatsapp_phone: REVISAR.whatsapp_phone(datos.whatsapp_phone, datos), acepta_terminos: REVISAR.acepta_terminos(datos.acepta_terminos, datos) };
     setErrores(hallados);
     const primero = ORDEN.find((campo) => hallados[campo]);
     if (primero) return void document.getElementById(`alta-${primero}`)?.focus();
@@ -102,6 +108,11 @@ export function Alta({ correo, alCrear, alRecargar, alSalir }: Props) {
   return (
     <Hoja alSalir={alSalir}>
       <Progreso paso={2} total={2} nombre="Los datos de tu tienda" />
+      {esSuperadmin && (
+        <p>
+          Eres superadministrador: <Enlace a="/superadmin">Consola</Enlace>
+        </p>
+      )}
       <h1>Crea tu tienda</h1>
       <p>Dos datos y empiezas a anotar fiados. No pedimos tarjeta.</p>
       <form className="hoja__formulario" onSubmit={enviar} noValidate>
@@ -118,13 +129,12 @@ export function Alta({ correo, alCrear, alRecargar, alSalir }: Props) {
           onBlur={(e) => revisar('name', e.target.value)}
           error={errores.name}
         />
-        <Campo
+        <CampoTelefono
           id="alta-whatsapp_phone"
           etiqueta="WhatsApp de la tienda"
-          ayuda="El celular donde atiendes a tus clientes. Ejemplo: 300 123 4567."
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
+          ayuda="El celular donde atiendes a tus clientes."
+          pais={datos.pais}
+          alCambiarPais={cambiarPais}
           enterKeyHint="done"
           value={datos.whatsapp_phone}
           onChange={(e) => cambiar('whatsapp_phone', e.target.value)}

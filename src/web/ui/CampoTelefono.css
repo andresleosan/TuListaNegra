@@ -1,0 +1,17 @@
+.campo-telefono {
+  display: grid;
+  gap: var(--esp-3);
+}
+
+/* Igual que la entrada de texto. 16 px como mínimo: con menos, iOS amplía la página al enfocar. */
+.campo-telefono .campo select {
+  width: 100%;
+  min-height: var(--toque);
+  margin-top: var(--esp-1);
+  padding: var(--esp-2) var(--esp-3);
+  background: var(--blanco);
+  color: var(--tinta);
+  border: var(--borde-grueso);
+  border-radius: var(--radio);
+  font: inherit;
+}

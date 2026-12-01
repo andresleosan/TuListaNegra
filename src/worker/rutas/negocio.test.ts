@@ -155,6 +155,32 @@ describe('puerta de registro', () => {
   });
 });
 
+describe('otros países', () => {
+  test('un celular de España se guarda con su prefijo y se escribe como lo escribe la gente', async () => {
+    const res = await alta(undefined, { ...DATOS, pais: 'ES', whatsapp_phone: '612 345 678' });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ whatsapp_phone: '+34612345678' });
+  });
+
+  test('el mismo número en otro país distinto no choca; el mismo país y número sí', async () => {
+    expect((await alta(undefined, { ...DATOS, pais: 'US', whatsapp_phone: '305 123 4567' })).status).toBe(201);
+    const res = await alta({ uid: 'uid_2', email: PILOTO }, { ...DATOS, pais: 'US', whatsapp_phone: '+1 (305) 123-4567' });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'telefono_en_uso' });
+  });
+
+  test.each([
+    ['país que no existe', { ...DATOS, pais: 'XX' }],
+    ['número de Colombia con país España', { ...DATOS, pais: 'ES' }],
+    ['número español con país Colombia', { ...DATOS, whatsapp_phone: '612 345 678' }],
+  ])('%s: 400 sin crear nada', async (_caso, cuerpo) => {
+    const res = await alta(undefined, cuerpo);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'datos_invalidos', campos: ['whatsapp_phone'] });
+    expect(await filas()).toEqual([]);
+  });
+});
+
 describe('validación: 400 sin crear nada', () => {
   test.each<[string, object, string[]]>([
     ['sin aceptar términos', { ...DATOS, acepta_terminos: false }, ['acepta_terminos']],
@@ -173,7 +199,9 @@ describe('validación: 400 sin crear nada', () => {
   ])('%s', async (_caso, cuerpo, campos) => {
     const res = await alta(undefined, cuerpo);
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'datos_invalidos', campos });
+    const { campos: hallados, ...resto } = (await res.json()) as { error: string; campos: string[] };
+    expect(resto).toEqual({ error: 'datos_invalidos' });
+    expect([...hallados].sort()).toEqual([...campos].sort()); // el orden no es parte del contrato
     expect(await filas()).toEqual([]);
   });
 

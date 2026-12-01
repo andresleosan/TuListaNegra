@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { NOMBRE_TONO, textoDeCobro, TONOS, type Tono } from '../../shared/cobro';
+import { formatoTelefono } from '../../shared/telefono';
 import { api, ErrorApi, type Negocio } from '../api';
 import { Enlace } from '../ruta';
 import { Aviso } from '../ui/Aviso';
@@ -24,8 +25,6 @@ type CampoAjuste = 'medios' | 'dias' | 'tono';
 const DEL_SERVIDOR: Record<string, CampoAjuste> = { payment_methods_info: 'medios', default_alert_days: 'dias', tono_cobro: 'tono' };
 const MENSAJE: Record<CampoAjuste, string> = { medios: ERROR_MEDIOS, dias: ERROR_DIAS, tono: 'Elige uno de los tres tonos.' };
 
-/** «+57 310 999 8877» */
-const telefonoLegible = (t: string) => t.replace(/^\+57(\d{3})(\d{3})(\d{4})$/, '+57 $1 $2 $3');
 
 type Codigo = { codigo: string; vence_en: number };
 
@@ -38,7 +37,7 @@ function WhatsappTienda({ negocio, soloLectura, alVerificar }: { negocio: Negoci
   const [enviando, setEnviando] = useState(false);
   const [fallo, setFallo] = useState<ErrorApi | null>(null);
   const [sinLlegar, setSinLlegar] = useState(false);
-  const telefono = negocio.whatsapp_phone ? telefonoLegible(negocio.whatsapp_phone) : null;
+  const telefono = negocio.whatsapp_phone ? formatoTelefono(negocio.whatsapp_phone) : null;
   const bloqueado = soloLectura || fallo?.status === 403;
 
   async function pedir<T>(hacer: () => Promise<T>): Promise<T | null> {

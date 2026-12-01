@@ -134,6 +134,19 @@ test('ficha: saldo corrido, recibo con tirilla, compartir, editar, lista negra y
   const guardado = await apiComo(page, uid, `/deudores/${deudor.id}`);
   expect(guardado).toMatchObject({ alias_reference: 'don Carlos el del taller', credit_limit_cop: 80_000, whatsapp_phone: `+57${prefijo}${SUFIJO}` });
 
+  // Un deudor de otro país: el prefijo sale del país elegido y al volver a editar se reconoce.
+  await page.getByRole('button', { name: 'Editar datos' }).click();
+  await page.getByLabel('País').selectOption('ES');
+  await page.getByLabel('WhatsApp (opcional)').fill('612 345 678');
+  await page.getByRole('button', { name: 'Guardar datos' }).click();
+  await expect(page.getByRole('button', { name: 'Editar datos' })).toBeVisible();
+  expect((await apiComo(page, uid, `/deudores/${deudor.id}`)).whatsapp_phone).toBe('+34612345678');
+  await expect(page.getByText('+34 612345678')).toBeVisible();
+  await page.getByRole('button', { name: 'Editar datos' }).click();
+  await expect(page.getByLabel('País')).toHaveValue('ES');
+  await expect(page.getByLabel('WhatsApp (opcional)')).toHaveValue('612345678');
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+
   // Permiso de WhatsApp.
   await page.getByRole('button', { name: 'Registrar que autorizó' }).click();
   await expect(page.getByText(/Autorizó que le escribas por WhatsApp/)).toBeVisible();

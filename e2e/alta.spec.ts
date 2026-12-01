@@ -89,6 +89,39 @@ test.describe('rechazos', () => {
     await sinDesborde(page);
   });
 
+  test('país: el prefijo sale del país y el número se revisa con sus reglas, sin llamar al servidor', async ({ page }) => {
+    await entrar(page, 'extranjero@ejemplo.test', `e2e_${SUFIJO}_pais`);
+    const numero = page.getByLabel('WhatsApp de la tienda');
+    await expect(page.getByLabel('País')).toHaveValue('CO');
+    await expect(page.getByText('sin el +57. Ejemplo: 300 123 4567.')).toBeVisible();
+
+    await page.getByLabel('País').selectOption('ES');
+    await expect(page.getByText('sin el +34. Ejemplo: 612 345 678.')).toBeVisible();
+    await numero.fill('612 345 678');
+    await numero.blur();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    // Un número colombiano con España elegida se rechaza con la regla de España; al volver a Colombia, vale.
+    await numero.fill('300 123 4567');
+    await numero.blur();
+    await expect(page.getByText('Escribe el celular como se marca en España, sin el +34. Ejemplo: 612 345 678.')).toBeVisible();
+    await page.getByLabel('País').selectOption('CO');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await sinDesborde(page);
+  });
+
+  test('superadministrador sin tienda: «Crea tu tienda» le deja la entrada a la Consola', async ({ page }) => {
+    await entrar(page, 'admin@ejemplo.test', `e2e_${SUFIJO}_admin_sin_tienda`);
+    await page.getByRole('link', { name: 'Consola' }).click();
+    await expect(page.getByRole('heading', { name: 'Pagos por revisar', level: 1 })).toBeVisible();
+    // Un tendero común no ve ese enlace (el permiso lo decide el servidor; aquí solo se pinta).
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Crea tu tienda' })).toBeVisible();
+    await page.getByRole('button', { name: 'Salir' }).click();
+    await entrar(page, 'cualquiera2@ejemplo.test', `e2e_${SUFIJO}_sin_consola`);
+    await expect(page.getByRole('link', { name: 'Consola' })).toHaveCount(0);
+  });
+
   test('correo que no es piloto: registro cerrado', async ({ page }) => {
     await entrar(page, 'cualquiera@ejemplo.test', `e2e_${SUFIJO}_ajeno`);
     await llenarAlta(page, 'Tienda Sin Invitación', `320${SUFIJO}`);

@@ -111,7 +111,7 @@ function Tienda({ proveedor }: { proveedor: ProveedorSesion }) {
   useEffect(cargar, [cargar]);
 
   if (carga.tipo === 'cargando') return <Hoja cargando />;
-  if (carga.tipo === 'sin_negocio') return <Alta correo={proveedor.usuario()?.email ?? null} alCrear={(negocio) => setCarga({ tipo: 'lista', negocio })} alRecargar={cargar} alSalir={salir} />;
+  if (carga.tipo === 'sin_negocio') return <Alta correo={proveedor.usuario()?.email ?? null} alCrear={(negocio) => setCarga({ tipo: 'lista', negocio })} alRecargar={cargar} alSalir={salir} esSuperadmin={esSuperadmin} />;
   if (carga.tipo === 'error') {
     return (
       <Hoja alSalir={salir}>

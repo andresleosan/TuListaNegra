@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { type EstadoNegocio, estadoEfectivo, PERMISOS } from '../../shared/acceso';
 import { TONOS, type Tono } from '../../shared/cobro';
 import { nuevoId } from '../../shared/ids';
-import { normalizarTelefonoCO } from '../../shared/telefono';
+import { normalizarTelefono } from '../../shared/telefono';
 import type { AppEnv, Sesion } from '../auth';
 import { bd } from '../db';
 import { businesses } from '../db/schema';
@@ -96,16 +96,20 @@ negocio.post('/whatsapp/codigo', async (c) => {
 });
 
 // Solo esto llega del navegador. Plan, fechas, cuotas, dueño e ids los fija el servidor: lo demás se descarta.
-const Alta = z.object({
-  name: z.string().trim().min(2).max(80),
-  whatsapp_phone: z.string().transform((valor, ctx) => {
-    const telefono = normalizarTelefonoCO(valor);
-    if (telefono) return telefono;
-    ctx.issues.push({ code: 'custom', message: 'No es un celular de Colombia', input: valor });
-    return z.NEVER;
-  }),
-  acepta_terminos: z.literal(true),
-});
+// Con `when` la regla también corre si el cuerpo viene roto (null, lista…): solo opina si hay un texto y un país que revisar.
+const telefonoValido = (d: { pais?: unknown; whatsapp_phone?: unknown } | null) =>
+  typeof d?.whatsapp_phone !== 'string' || typeof d.pais !== 'string' || normalizarTelefono(d.pais, d.whatsapp_phone) !== null;
+
+const Alta = z
+  .object({
+    name: z.string().trim().min(2).max(80),
+    pais: z.string().default('CO'), // país del teléfono; el prefijo lo pone el servidor (E.164)
+    whatsapp_phone: z.string(),
+    acepta_terminos: z.literal(true),
+  })
+  // `when` siempre: así el teléfono se reporta junto con los demás campos malos, como antes.
+  .refine(telefonoValido, { path: ['whatsapp_phone'], message: 'No es un celular del país elegido', when: () => true })
+  .transform((d) => ({ ...d, whatsapp_phone: normalizarTelefono(d.pais, d.whatsapp_phone)! }));
 
 /** Puerta de registro (A3): con `SIGNUP_READY` apagado solo entran superadministradores y pilotos con el correo verificado. */
 const registroAbierto = (env: Env, sesion: Sesion) =>
