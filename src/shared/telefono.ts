@@ -17,7 +17,7 @@ export type Pais = {
 };
 
 // ponytail: lista corta a mano, sin librería de teléfonos. Para cualquier otro país hay que añadir una fila.
-// Argentina se guarda como se escribe (con o sin el 9 de móvil): no se corrige. Rep. Dominicana usa +1 como EE. UU.
+// Rep. Dominicana usa +1 como EE. UU. Argentina no está: su móvil lleva un 9 tras el +54 y no se verificó cómo lo abre wa.me.
 export const PAISES: readonly Pais[] = [
   { iso: 'CO', nombre: 'Colombia', codigo: '57', largo: [10, 10], ejemplo: '300 123 4567', empieza: '3' },
   { iso: 'VE', nombre: 'Venezuela', codigo: '58', largo: [10, 10], ejemplo: '414 123 4567', cero: true },
@@ -26,7 +26,6 @@ export const PAISES: readonly Pais[] = [
   { iso: 'PA', nombre: 'Panamá', codigo: '507', largo: [8, 8], ejemplo: '6123 4567' },
   { iso: 'MX', nombre: 'México', codigo: '52', largo: [10, 10], ejemplo: '55 1234 5678' },
   { iso: 'CL', nombre: 'Chile', codigo: '56', largo: [9, 9], ejemplo: '9 1234 5678' },
-  { iso: 'AR', nombre: 'Argentina', codigo: '54', largo: [10, 11], ejemplo: '11 1234 5678' },
   { iso: 'BR', nombre: 'Brasil', codigo: '55', largo: [10, 11], ejemplo: '11 91234 5678', cero: true },
   { iso: 'CR', nombre: 'Costa Rica', codigo: '506', largo: [8, 8], ejemplo: '8312 3456' },
   { iso: 'US', nombre: 'EE. UU., Canadá y Rep. Dominicana', codigo: '1', largo: [10, 10], ejemplo: '305 123 4567' },
