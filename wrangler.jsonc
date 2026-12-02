@@ -28,7 +28,7 @@
     // Proyecto de Firebase de TuListaNegra (no es secreto: va en cada token). En local lo pisa .dev.vars con el simulador.
     "FIREBASE_PROJECT_ID": "tulistanegr4-app",
     "SIGNUP_READY": "0",
-    "AI_READY": "0",
+    "AI_READY": "1",
     "WHATSAPP_SEND_READY": "0",
     "SEMAFORO_READY": "0"
   }
