@@ -154,9 +154,9 @@ describe('la respuesta del modelo es un dato, no una orden', () => {
 
 describe('interruptor AI_READY', () => {
   test.each([
-    ['apagado (valor por defecto)', env],
+    ['apagado', { ...env, AI_READY: '0' }],
     ['encendido pero sin clave', { ...env, AI_READY: '1' }],
-    ['con clave pero apagado', { ...env, DEEPSEEK_API_KEY: 'x' }],
+    ['con clave pero apagado', { ...env, AI_READY: '0', DEEPSEEK_API_KEY: 'x' }],
   ])('%s: no se llama a nadie', async (_caso, entorno) => {
     const pedidos = deepseek({});
     await expect(interpretarFrase(entorno as Env, 'fíale cinco mil a Carlos')).rejects.toBeInstanceOf(IaApagada);

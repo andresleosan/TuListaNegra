@@ -1,21 +1,30 @@
 // IAS-04: con 3 fotos de prueba la tabla se puede corregir; importar crea deudores y saldos con la foto como evidencia;
 // nada entra sin confirmar. La visión de Workers AI se simula: AI_READY está apagado (cola del dueño).
 import { env } from 'cloudflare:workers';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { EN_ESTADO, sembrarNegocio } from '../test/datos';
 import { api } from '../test/sesion';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 8, 7, 6]);
 const json = async <T = any>(res: Response | Promise<Response>) => (await res).json() as Promise<T>;
 
-/** Workers AI simulado con respuestas grabadas, una por llamada. */
+afterEach(() => vi.unstubAllGlobals());
+
+/** DeepSeek simulado con respuestas grabadas, una por llamada. */
 function conVision(...respuestas: (unknown | Error)[]) {
   const run = vi.fn(async () => {
     const r = respuestas.shift();
     if (r instanceof Error) throw r;
-    return { response: typeof r === 'string' ? r : JSON.stringify(r) };
+    return typeof r === 'string' ? r : JSON.stringify(r);
   });
-  return { entorno: { ...env, AI_READY: '1', AI: { run } as unknown as Ai }, run };
+  vi.stubGlobal('fetch', vi.fn(async () => {
+    try {
+      return Response.json({ choices: [{ message: { content: await run() } }] });
+    } catch {
+      return new Response('caído', { status: 500 });
+    }
+  }));
+  return { entorno: { ...env, AI_READY: '1', DEEPSEEK_API_KEY: 'clave-de-prueba' }, run };
 }
 
 async function subir(bytes: Uint8Array = PNG, uid = 'uid_1', entorno: Env = env) {

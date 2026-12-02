@@ -4,8 +4,8 @@ import { MONTO_MAXIMO_COP } from '../shared/dinero';
 import { IaApagada, IaNoDisponible } from './ia';
 import type { TipoImagen } from './pagos';
 
-/** Modelo de visión de Workers AI (B4). Según el catálogo que conozco; contrastar al encender AI_READY. */
-export const MODELO_VISION = '@cf/meta/llama-4-scout-17b-16e-instruct';
+/** Modelo de DeepSeek con entrada de imágenes (guía de visión de DeepSeek, 2026-09). Sin probar aún con una foto real de cuaderno. */
+export const MODELO_VISION = 'deepseek-flash';
 export const MAX_FILAS = 60;
 
 export const FilaCuaderno = z.object({
@@ -31,20 +31,29 @@ function base64(bytes: Uint8Array): string {
 }
 
 /**
- * Pregunta al modelo de visión por una imagen y devuelve su respuesta tal cual. Sin IA encendida lanza IaApagada sin llamar a
+ * Pregunta a DeepSeek por una imagen y devuelve su respuesta tal cual. Sin IA encendida lanza IaApagada sin llamar a
  * nadie; si el modelo falla (o se agota `signal`), IaNoDisponible. Lo comparten el migrador de cuadernos y la captura de pago.
  */
 export async function preguntarVision(env: Env, instrucciones: string, bytes: Uint8Array, tipo: TipoImagen, max_tokens: number, signal?: AbortSignal): Promise<unknown> {
-  if (env.AI_READY !== '1' || !env.AI) throw new IaApagada();
+  if (env.AI_READY !== '1' || !env.DEEPSEEK_API_KEY) throw new IaApagada();
   try {
-    return await env.AI.run(MODELO_VISION as keyof AiModels, {
-      messages: [
-        { role: 'system', content: instrucciones },
-        { role: 'user', content: [{ type: 'image_url', image_url: { url: `data:${tipo.contentType};base64,${base64(bytes)}` } }] },
-      ],
-      temperature: 0,
-      max_tokens,
-    } as never, signal && { signal });
+    const res = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
+      body: JSON.stringify({
+        model: MODELO_VISION,
+        temperature: 0,
+        max_tokens,
+        messages: [
+          { role: 'system', content: instrucciones },
+          { role: 'user', content: [{ type: 'text', text: 'Lee la imagen.' }, { type: 'image_url', image_url: { url: `data:${tipo.contentType};base64,${base64(bytes)}` } }] },
+        ],
+      }),
+      signal: signal ?? AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) throw new IaNoDisponible(); // sin registrar el cuerpo: los registros no llevan datos de la foto (B5)
+    const respuesta = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    return { response: respuesta.choices?.[0]?.message?.content };
   } catch {
     throw new IaNoDisponible();
   }

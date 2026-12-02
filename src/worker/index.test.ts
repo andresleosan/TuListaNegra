@@ -13,6 +13,7 @@ test('una ruta de API desconocida no revela nada sin sesión', async () => {
   expect(res.status).toBe(401);
 });
 
-test('los interruptores arrancan apagados', () => {
-  expect([env.SIGNUP_READY, env.AI_READY, env.WHATSAPP_SEND_READY, env.SEMAFORO_READY]).toEqual(['0', '0', '0', '0']);
+// AI_READY lo encendió el dueño el 2026-12-02 para probar a Sarin en producción; los demás siguen apagados.
+test('los interruptores del dueño: solo la IA está encendida', () => {
+  expect([env.SIGNUP_READY, env.AI_READY, env.WHATSAPP_SEND_READY, env.SEMAFORO_READY]).toEqual(['0', '1', '0', '0']);
 });

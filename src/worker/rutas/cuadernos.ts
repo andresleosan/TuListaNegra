@@ -40,7 +40,7 @@ cuadernos.post('/fotos', limitar('LIMITE_SUBIDAS', (c) => c.var.negocio.id), asy
   let lectura: Lectura = 'apagada';
   let filas: FilaCuaderno[] = [];
   let mensaje: string | undefined;
-  if (c.env.AI_READY === '1' && c.env.AI) {
+  if (c.env.AI_READY === '1' && c.env.DEEPSEEK_API_KEY) {
     try {
       const r = await conCuota(c.env, negocio, 'ocr', () => leerCuaderno(c.env, bytes, tipo));
       if (r.ok) [lectura, filas] = ['leida', r.valor];

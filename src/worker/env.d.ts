@@ -9,8 +9,6 @@ declare namespace Cloudflare {
     PAYMENT_ACCOUNTS_JSON?: string; // cuentas donde se pagan los pases: lista JSON que se muestra al dueño
     /** Secreto de DeepSeek. Solo se usa con AI_READY = "1". */
     DEEPSEEK_API_KEY?: string;
-    /** Workers AI (visión del migrador de cuadernos). Se añade como binding al encender AI_READY; solo se usa con AI_READY = "1". */
-    AI?: Ai;
     /** Secreto de la app de Meta: firma (HMAC-SHA-256) de cada POST al webhook de WhatsApp. Sin él, el webhook responde 401 a todo. */
     WHATSAPP_APP_SECRET?: string;
     /** Token que Meta repite en el reto GET de alta del webhook. Sin él, el reto responde 403. */

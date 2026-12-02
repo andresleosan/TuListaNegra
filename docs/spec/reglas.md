@@ -33,7 +33,7 @@ Si falta una decisión, aplica la opción más simple y reversible, anótala en 
 | Interruptor | Qué enciende | Quién lo enciende |
 | --- | --- | --- |
 | `SIGNUP_READY` | Registro abierto al público. Apagado: solo entran los correos de `SUPERADMIN_EMAILS` y `PILOT_EMAILS`. | Dueño |
-| `AI_READY` | Llamadas reales a DeepSeek y Workers AI (cuestan dinero). | Dueño |
+| `AI_READY` | Llamadas reales a DeepSeek: frases y lectura de fotos (cuestan dinero). | Dueño |
 | `WHATSAPP_SEND_READY` | Envío real de mensajes por el bot. | Dueño |
 | `SEMAFORO_READY` | Semáforo comunitario. | Dueño, con visto bueno legal |
 
