@@ -7,6 +7,7 @@ import { Aviso } from '../../ui/Aviso';
 import { Boton } from '../../ui/Boton';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { fecha, mensajeDeError, Renglon } from './comun';
+import { PrepararWebhook, PruebaMeta } from './PruebaMeta';
 
 type Carga = { tipo: 'cargando' } | { tipo: 'error'; mensaje: string } | { tipo: 'lista'; datos: EstadoPuente };
 
@@ -79,8 +80,8 @@ export function Puente() {
             ) : (
               <section className="consola__bloque" aria-labelledby="pue-previa">
                 <Tarjeta>
-                  <h2 id="pue-previa">Antes del primer envío</h2>
-                  <p>Verifica la URL en Meta y confirma qué mensajes puedes enviar. La prueba requiere la plantilla aprobada <code>prueba_puente</code> y un teléfono verificado de tu tienda.</p>
+                  <h2 id="pue-previa">Envíos desde la app</h2>
+                  <p>Más adelante, para probar desde TuListaNegra, necesitarás la plantilla aprobada <code>prueba_puente</code> y un teléfono verificado de tu tienda.</p>
                   <p className="consola__nota">Los cobros automáticos están desactivados. Consulta la <a href="https://whatsappbusiness.com/es-la/policy/" target="_blank" rel="noreferrer">política de WhatsApp Business</a>.</p>
                 </Tarjeta>
               </section>
@@ -99,22 +100,23 @@ function Estado({ datos: d, children }: { datos: EstadoPuente; children: ReactNo
   const apagado = !c.envio_real && !c.simulador;
   return (
     <>
+      {apagado && <PruebaMeta />}
       {d.meta && (
         <section className="consola__bloque consola__bloque--cuentas" aria-labelledby="pue-meta">
           <Tarjeta>
             <h2 id="pue-meta">Conexión con Meta</h2>
             <div className="consola__columnas">
-              <div>
-                <p>URL de devolución de llamada</p>
-                <code>{location.origin}/api/whatsapp/webhook</code>
+              <div className="consola__alta">
+                <PrepararWebhook simulador={c.simulador} permitirToken={apagado && !d.meta.token_verificacion} />
+                {apagado && <p className="consola__nota">En Meta abre Configuración y luego Webhooks. Pega la URL y el mismo token de verificación. Pulsa Verificar y guardar.</p>}
                 <p className="consola__nota">
                   {d.meta.alta_disponible ? 'La URL está preparada para la verificación. Confirma el resultado en Meta.'
                     : c.simulador ? 'El simulador local usa su propia configuración.'
-                    : !c.envio_real ? 'Guarda el mismo token de verificación en Cloudflare y en Meta. Puedes verificar la URL con los envíos apagados.'
+                    : !c.envio_real ? 'Puedes verificar la URL con los envíos apagados.'
                     : 'Revisa las credenciales del puente antes de verificar la URL.'}
                 </p>
               </div>
-              <dl className="consola__renglones">
+              <dl className="consola__renglones consola__credenciales">
                 {([
                   ['Token de verificación', d.meta.token_verificacion],
                   ['Secreto de la app', d.meta.secreto_app],
@@ -129,7 +131,7 @@ function Estado({ datos: d, children }: { datos: EstadoPuente; children: ReactNo
                 ))}
               </dl>
             </div>
-            <p className="consola__nota">Se comprueba la configuración de Cloudflare. Solo Meta puede confirmar si las credenciales funcionan.</p>
+            <p className="consola__nota">{apagado && 'Para verificar la URL solo hace falta el token de verificación. Los demás datos son para conectar el bot más adelante. '}Solo Meta puede confirmar si las credenciales funcionan.</p>
           </Tarjeta>
         </section>
       )}

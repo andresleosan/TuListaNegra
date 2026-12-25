@@ -345,6 +345,34 @@
   gap: var(--esp-4);
 }
 
+.consola__pasos {
+  display: grid;
+  margin: 0;
+  gap: var(--esp-2);
+  padding-inline-start: var(--esp-6);
+  list-style: decimal;
+}
+
+.consola__alta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--esp-2);
+}
+
+.consola__alta > .boton {
+  justify-self: start;
+}
+
+.consola__acciones-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.consola__credenciales {
+  align-content: start;
+}
+
 .consola__fecha {
   font-family: var(--fuente-mono);
   font-size: var(--texto-l);

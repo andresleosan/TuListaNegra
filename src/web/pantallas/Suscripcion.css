@@ -139,6 +139,25 @@
   font-weight: 700;
 }
 
+.sus__nequi {
+  display: grid;
+  align-content: start;
+  gap: var(--esp-2);
+  font-family: var(--fuente-texto);
+}
+
+.sus__nequi dl {
+  font-family: var(--fuente-mono);
+}
+
+.sus__nequi dl div {
+  grid-template-columns: 7rem minmax(0, 1fr);
+}
+
+.sus__nequi dd {
+  user-select: all;
+}
+
 @media (min-width: 48rem) {
   .sus__pases {
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));

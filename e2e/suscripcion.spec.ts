@@ -37,6 +37,43 @@ async function ocultarPendiente(pagina: Page) {
   });
 }
 
+test('Nequi muestra el monto del pase y permite copiar solo el celular, incluso a mano', async ({ page }, info) => {
+  const clave = await abrirTienda(page, info.project.name === 'movil-360');
+  const { pases } = await apiComo(page, uidDe(clave), '/suscripcion');
+  const cuenta = { banco: 'Nequi', tipo: 'Billetera', numero: '3000000000', titular: 'Titular de prueba' };
+  await page.route('**/api/suscripcion', (ruta) =>
+    ruta.fulfill({ json: { pases, cuentas: [cuenta], pago_pendiente: null, ultimo_revisado: null } }),
+  );
+  // La primera copia funciona y la segunda simula un navegador sin permiso. Nunca toca el portapapeles real.
+  const copias: string[] = [];
+  await page.exposeFunction('copiarDePrueba', (texto: string) => {
+    if (copias.length) throw new Error('Sin permiso');
+    copias.push(texto);
+  });
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Suscripción' }).click();
+  const destino = page.getByRole('region', { name: /Dónde pagar/ });
+  await expect(destino.getByText(cuenta.numero, { exact: true })).toBeVisible();
+  await expect(destino.getByText(cuenta.titular, { exact: true })).toBeVisible();
+  await expect(destino).toContainText('No vuelvas a pagar');
+  for (const [dias, precio] of [[7, 14_900], [15, 27_900], [30, 49_900]] as const) {
+    await page.getByRole('radio', { name: new RegExp(`Pase de ${dias} días`) }).check();
+    await expect(destino).toContainText(formatoCOP(precio));
+  }
+  await captura(page, 'nequi-tienda-' + page.viewportSize()!.width);
+  const copiar = destino.getByRole('button', { name: 'Copiar celular de Nequi' });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: Reflect.get(window, 'copiarDePrueba') } });
+  });
+  await copiar.click();
+  await expect(destino.getByRole('status')).toHaveText('Celular copiado.');
+  expect(copias).toEqual([cuenta.numero]);
+  await copiar.click();
+  await expect(destino.getByRole('status')).toContainText('cópialo manualmente');
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(cuenta.numero);
+  await expect(page.getByText('Elige la foto o la captura de pantalla del pago.')).toHaveCount(0);
+  await sinDesborde(page);
+});
+
 test('pases, cuentas, rechazos de la captura, pago en revisión y segundo pago rechazado', async ({ page }, info) => {
   const ancho = page.viewportSize()!.width;
   const movil = info.project.name === 'movil-360';
@@ -62,6 +99,7 @@ test('pases, cuentas, rechazos de la captura, pago en revisión y segundo pago r
   // El Worker de Playwright entrega el destino ficticio y valida las subidas con la misma configuración.
   await expect(page.getByText('Banco de prueba')).toBeVisible();
   await expect(page.getByText('000-000000-00')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copiar celular de Nequi' })).toHaveCount(0);
 
   // Sin pase elegido: lo dice y no envía.
   const enviar = page.getByRole('button', { name: 'Enviar captura' });

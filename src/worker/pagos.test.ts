@@ -54,6 +54,22 @@ describe('tipoDeImagen: por firma de bytes', () => {
 
 describe('cuentasDePago', () => {
   const cuenta = { banco: 'Banco de prueba', tipo: 'Ahorros', numero: '001 234-567', titular: 'Titular ficticio' };
+  const nequi = { ...cuenta, banco: 'Nequi', tipo: 'Billetera', numero: '3000000000' };
+
+  test.each(['3000000000', '300 000-0000', '+573000000000', ' +57 300-000-0000 '])(
+    'Nequi conserva solo los diez dígitos nacionales de %s sin modificar otras cuentas',
+    (numero) => {
+      expect(cuentasDePago(JSON.stringify([cuenta, { ...nequi, numero }]))).toEqual([cuenta, nequi]);
+    },
+  );
+
+  test.each([
+    '300000000', '30000000000', '6000000000', '573000000000', '+58 3000000000',
+    '+57 300000000', '+57  3000000000', '300--000-0000', '300a0000000', '3000000000-',
+  ])('un celular Nequi inválido (%s) desactiva toda la lista', (numero) => {
+    expect(cuentasDePago(JSON.stringify([cuenta, { ...nequi, banco: ' nEqui ', numero }]))).toEqual([]);
+  });
+
   test.each<[string, string | undefined, unknown]>([
     ['sin variable', undefined, []],
     ['vacía', '', []],

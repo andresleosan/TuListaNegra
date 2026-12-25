@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import type { CuentaPago } from '../../shared/cuentas-pago';
+import { esNequi, type CuentaPago } from '../../shared/cuentas-pago';
 import { api, ErrorApi, type Negocio } from '../api';
 import { Aviso } from '../ui/Aviso';
 import { Boton } from '../ui/Boton';
@@ -55,6 +55,34 @@ function estadoActual(n: Negocio, nombrePlan: string | undefined, ahora: number)
   const quedan = n.vence_en === null ? [] : [`${avisoVigencia(n.vence_en, ahora)}.`];
   if (n.estado === 'TRIAL') return { sello: 'En prueba', tono: 'atencion', lineas: [...quedan, ...vence] };
   return { sello: 'Activo', tono: 'bien', lineas: [...(nombrePlan ? [`${nombrePlan}.`] : []), ...quedan, ...vence] };
+}
+
+function CuentaNequi({ cuenta }: { cuenta: CuentaPago }) {
+  const celular = useRef<HTMLElement>(null);
+  const [aviso, setAviso] = useState('');
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(cuenta.numero);
+      setAviso('Celular copiado.');
+    } catch {
+      if (celular.current) window.getSelection()?.selectAllChildren(celular.current);
+      setAviso('Selecciona el celular y cópialo manualmente.');
+    }
+  }
+
+  return (
+    <li className="sus__cuenta sus__nequi">
+      <dl>
+        <div><dt>Celular Nequi</dt><dd ref={celular}>{cuenta.numero}</dd></div>
+        <div><dt>Titular</dt><dd>{cuenta.titular}</dd></div>
+      </dl>
+      <Boton variante="secundaria" onClick={copiar}>Copiar celular de Nequi</Boton>
+      <p className="sus__nota" role="status">{aviso}</p>
+      <p>Antes de confirmar en Nequi, revisa el celular, el titular y el monto.</p>
+      <p>¿Ya pagaste? <strong>No vuelvas a pagar.</strong> Sube la captura en el paso 3.</p>
+    </li>
+  );
 }
 
 /** Suscripción (SUS-01): estado, pases, cuentas de pago y subida de la captura. */
@@ -240,11 +268,13 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
                         Transfiere exactamente <Monto valor={elegido.precio_cop} /> y toma una captura del comprobante.
                       </>
                     ) : (
-                      'Transfiere el valor del pase que elegiste y toma una captura del comprobante.'
+                      'Elige un pase para ver el monto que debes transferir.'
                     )}
                   </p>
                   <ul className="sus__cuentas">
-                    {datos.cuentas.map((cuenta, i) => (
+                    {datos.cuentas.map((cuenta, i) => esNequi(cuenta.banco) ? (
+                      <CuentaNequi key={`${i}-${cuenta.numero}`} cuenta={cuenta} />
+                    ) : (
                       <li key={i} className="sus__cuenta">
                         <dl>
                           <div><dt>Banco</dt><dd>{cuenta.banco}</dd></div>
