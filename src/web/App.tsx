@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api, ErrorApi, type Negocio, type NegocioSuspendido } from './api';
 import { borrarCartera, guardarNegocio, negocioGuardado } from './cartera';
 import { Alta } from './pantallas/Alta';
@@ -74,15 +74,28 @@ function Tienda({ correo, alSalir: salir }: { correo: string | null; alSalir: ()
     api<{ es_superadmin: boolean }>('/sesion').then((s) => setEsSuperadmin(s.es_superadmin), () => {});
   }, []);
 
-  // Vuelve a pedir el negocio sin pasar por la pantalla de carga.
-  const refrescar = useCallback(() => {
-    api<Negocio | NegocioSuspendido>('/negocio').then((negocio) => setCarga({ tipo: 'lista', negocio }), () => {});
+  // Una respuesta lenta no debe deshacer un pago o un ajuste más reciente.
+  const consulta = useRef(0);
+  const actualizar = useCallback((negocio: Negocio | NegocioSuspendido) => {
+    consulta.current++;
+    setCarga({ tipo: 'lista', negocio });
   }, []);
-  // Si abrió sin red con el negocio guardado, al volver la red se trae el de verdad.
+  const refrescar = useCallback(() => {
+    const turno = ++consulta.current;
+    api<Negocio | NegocioSuspendido>('/negocio').then((n) => {
+      if (turno === consulta.current) actualizar(n);
+    }, () => {});
+  }, [actualizar]);
+  // La consola puede aprobar el pase, suspender o reactivar la tienda mientras sigue abierta.
   useEffect(() => {
-    addEventListener('online', refrescar);
-    return () => removeEventListener('online', refrescar);
-  }, [refrescar]);
+    if (carga.tipo !== 'lista') return;
+    const eventos = ['online', 'focus', 'popstate'];
+    for (const evento of eventos) window.addEventListener(evento, refrescar);
+    return () => {
+      consulta.current++;
+      for (const evento of eventos) window.removeEventListener(evento, refrescar);
+    };
+  }, [carga.tipo, refrescar]);
   // El último negocio queda guardado junto a la copia de la cartera (ligado a esta cuenta; se borra al salir).
   useEffect(() => {
     if (carga.tipo === 'lista') guardarNegocio(carga.negocio);
@@ -138,5 +151,5 @@ function Tienda({ correo, alSalir: salir }: { correo: string | null; alSalir: ()
       </Hoja>
     );
   }
-  return <Esqueleto negocio={carga.negocio} alSalir={salir} alRecargar={refrescar} alActualizar={(negocio) => setCarga({ tipo: 'lista', negocio })} esSuperadmin={esSuperadmin} />;
+  return <Esqueleto negocio={carga.negocio} alSalir={salir} alRecargar={refrescar} alActualizar={actualizar} esSuperadmin={esSuperadmin} />;
 }

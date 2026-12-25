@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { apiComo, sinDesborde, SUFIJO, tiendaNueva, uidDe } from './ayudas';
+import { apiComo, sinDesborde, tiendaNueva, uidDe } from './ayudas';
 
-test('la tienda ve qué recibe DeepSeek antes de enviar una frase, una foto o una captura', async ({ page, context }, info) => {
-  await context.setExtraHTTPHeaders({ 'CF-Connecting-IP': `198.19.252.${1 + Number(SUFIJO) % 254}` });
+test('la tienda ve qué recibe DeepSeek antes de enviar una frase, una foto o una captura', async ({ page }, info) => {
   const clave = `avisos_ia_${info.project.name}`;
   await tiendaNueva(page, clave, info.project.name === 'movil-360' ? '364' : '365');
   await apiComo(page, uidDe(clave), '/deudores', { metodo: 'POST', cuerpo: { full_name: 'Cliente de prueba' } });

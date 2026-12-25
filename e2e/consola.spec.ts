@@ -222,9 +222,8 @@ test('consola: bandeja de pagos, negocios e indicadores; un tendero no entra', a
   expect(errores).toEqual([]);
 });
 
-test('consola: un pago ya rechazado mantiene su motivo y suspender una tienda gratis no altera la conversión', async ({ page, context }, info) => {
+test('consola: un pago ya rechazado mantiene su motivo y suspender una tienda gratis no altera la conversión', async ({ page }, info) => {
   const movil = info.project.name === 'movil-360';
-  await context.setExtraHTTPHeaders({ 'CF-Connecting-IP': `198.19.249.${1 + Number(SUFIJO) % 254}` });
   const clave = `revision_${info.project.name}`;
   const tienda = `Mercado ${SUFIJO} ${info.project.name}`;
   const uidTienda = uidDe(clave);

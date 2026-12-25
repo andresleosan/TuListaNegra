@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api, ErrorApi, type Negocio } from '../api';
 import { Aviso } from '../ui/Aviso';
 import { Boton } from '../ui/Boton';
@@ -64,27 +64,44 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
   const [datos, setDatos] = useState<Datos | null>(null);
   const [errorCarga, setErrorCarga] = useState<ErrorApi | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
-  const [archivo, setArchivo] = useState<File | null>(null);
   const [errores, setErrores] = useState<{ plan?: string | null; captura?: string | null }>({});
   const [enviando, setEnviando] = useState(false);
   // El servidor dijo que ya había otro pago en revisión (p. ej. enviado desde otro celular).
   const [repetido, setRepetido] = useState(false);
 
+  const consulta = useRef(0);
   const cargar = useCallback(() => {
-    let vigente = true;
+    const turno = ++consulta.current;
     setErrorCarga(null);
     api<Datos>('/suscripcion').then(
-      (d) => vigente && setDatos(d),
-      (e: unknown) => vigente && setErrorCarga(e instanceof ErrorApi ? e : new ErrorApi(0, 'error_desconocido')),
+      (d) => turno === consulta.current && setDatos(d),
+      (e: unknown) => turno === consulta.current && setErrorCarga(e instanceof ErrorApi ? e : new ErrorApi(0, 'error_desconocido')),
     );
-    return () => {
-      vigente = false;
-    };
   }, []);
-  useEffect(cargar, [cargar]);
+  useEffect(() => {
+    cargar();
+    window.addEventListener('focus', cargar);
+    window.addEventListener('online', cargar);
+    return () => {
+      consulta.current++;
+      window.removeEventListener('focus', cargar);
+      window.removeEventListener('online', cargar);
+    };
+  }, [cargar]);
+
+  // Si la consola rechaza la captura, volver a pedir el archivo. No reenviar una foto oculta.
+  function enRevision(duplicado: boolean) {
+    setPlan(null);
+    setDatos(null);
+    setRepetido(duplicado);
+    cargar();
+    alCambiar();
+  }
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
+    // Leer solo la selección visible. Un error de red o un pago desde otro equipo puede desmontar el campo.
+    const archivo = e.currentTarget.querySelector<HTMLInputElement>('#sus-captura')?.files?.[0] ?? null;
     const hallados = { plan: plan ? null : 'Elige uno de los pases.', captura: revisarCaptura(archivo) };
     setErrores(hallados);
     if (hallados.plan) return void document.getElementById(`sus-pase-${datos?.pases[0]?.id}`)?.focus();
@@ -96,15 +113,11 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
     setEnviando(true);
     try {
       await api('/suscripcion/pagos', { metodo: 'POST', cuerpo: formulario });
-      setRepetido(false);
-      cargar();
-      alCambiar(); // un vencido pasa a desbloqueo de 24 h: la cabecera y los permisos cambian
+      enRevision(false);
     } catch (error) {
       const fallo = error instanceof ErrorApi ? error : new ErrorApi(0, 'error_desconocido');
       if (fallo.status === 409) {
-        setRepetido(true);
-        cargar();
-        alCambiar();
+        enRevision(true);
       } else if (fallo.error === 'plan_invalido') {
         setErrores({ plan: 'Ese pase ya no está disponible. Elige otro.' });
         cargar();
@@ -155,6 +168,7 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
           </p>
           <p className="sus__nota">Enviada el {fechaLarga(pendiente.created_at)}</p>
           <p>Cuando la aprobemos, los días se suman solos a tu plan. No tienes que hacer nada más.</p>
+          <Boton variante="secundaria" onClick={() => { cargar(); alCambiar(); }}>Consultar estado del pago</Boton>
           {repetido && (
             <p>
               <strong>No enviamos la otra captura:</strong> solo puede haber un pago en revisión a la vez.
@@ -266,7 +280,6 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
                   ayuda="JPG, PNG o WebP de máximo 2 MB. Oculta saldos y datos ajenos al pago. Deja visibles el monto, la fecha y la referencia."
                   onChange={(e) => {
                     const nuevo = e.target.files?.[0] ?? null;
-                    setArchivo(nuevo);
                     setErrores((er) => ({ ...er, captura: nuevo ? revisarCaptura(nuevo) : null }));
                   }}
                   error={errores.captura}

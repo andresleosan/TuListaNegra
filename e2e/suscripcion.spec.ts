@@ -2,7 +2,7 @@
 // ver el pago en revisión y el rechazo de un segundo pago pendiente.
 import { expect, type Page, test } from '@playwright/test';
 import { formatoCOP } from '../src/shared/dinero';
-import { apiComo, captura, entrar, esperarMostrador, llenarAlta, sinDesborde, SUFIJO, uidDe } from './ayudas';
+import { apiComo, captura, entrar, esperarMostrador, llenarAlta, sinDesborde, SUFIJO, tiendaNueva, uidDe } from './ayudas';
 
 /** Una tienda por proyecto, compartida con ajustes.spec.ts: la crea el primero que llega. Prefijo 315 (móvil) o 316 (escritorio). */
 async function abrirTienda(pagina: Page, movil: boolean) {
@@ -130,4 +130,83 @@ test('pases, cuentas, rechazos de la captura, pago en revisión y segundo pago r
   await sinDesborde(page);
 
   expect(errores).toEqual([]);
+});
+
+test('dos sesiones: la tienda ve la revisión del pase y los cambios de acceso de la consola al volver', async ({ page, browser, baseURL }, info) => {
+  const ancho = page.viewportSize()!.width;
+  const tienda = `Tienda del pase ${SUFIJO} ${ancho}`;
+  const clave = `pase_${ancho}`;
+  await tiendaNueva(page, clave, ancho === 360 ? '383' : '384', tienda);
+  const antes = await apiComo(page, uidDe(clave), '/negocio');
+  await simularCuentas(page);
+  const abrir = (nombre: string) => page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: nombre }).click();
+  await abrir('Suscripción');
+  const enviar = async (nombre: string) => {
+    await page.getByRole('radio', { name: /Pase de 7 días/ }).check();
+    await page.getByLabel('Foto o captura del pago').setInputFiles({ name: nombre, mimeType: 'image/png', buffer: PNG });
+    await page.getByRole('button', { name: 'Enviar captura' }).click();
+    await expect(page.getByText('Lo estamos revisando')).toBeVisible();
+  };
+  // Si se desmonta el formulario, un archivo que ya no se ve nunca se debe enviar.
+  await page.getByRole('radio', { name: /Pase de 7 días/ }).check();
+  const capturaPago = page.getByLabel('Foto o captura del pago');
+  await capturaPago.setInputFiles({ name: 'anterior.png', mimeType: 'image/png', buffer: PNG });
+  await page.route('**/api/suscripcion', (r) => r.fulfill({ status: 503, json: { error: 'temporal' } }), { times: 1 });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByText('No pudimos cargar los pases')).toBeVisible();
+  await page.getByRole('button', { name: 'Volver a intentar' }).click();
+  await expect(capturaPago).toHaveValue('');
+  await page.getByRole('button', { name: 'Enviar captura' }).click();
+  await expect(page.getByText('Elige la foto o la captura de pantalla del pago.')).toBeVisible();
+  expect((await apiComo(page, uidDe(clave), '/suscripcion')).pago_pendiente).toBeNull();
+  await enviar('pago.png');
+  const admin = await browser.newPage({ baseURL, viewport: page.viewportSize(), locale: 'es-CO', timezoneId: 'America/Bogota' });
+  try {
+    await entrar(admin, 'admin@ejemplo.test', uidDe(`revisa_${ancho}`));
+    await expect(admin.getByRole('heading', { name: 'Crea tu tienda' })).toBeVisible();
+    await admin.goto('/superadmin/pagos');
+    const fila = admin.getByRole('listitem').filter({ hasText: tienda });
+    await fila.getByRole('button', { name: 'Rechazar' }).click();
+    await fila.getByLabel('Motivo del rechazo').fill('Revisa la referencia del pago');
+    await fila.getByRole('button', { name: 'Sí, rechazar' }).click();
+    await expect(fila).toHaveCount(0);
+    await page.getByRole('button', { name: 'Consultar estado del pago' }).click();
+    await expect(page.getByText(/Revisa la referencia del pago/)).toBeVisible();
+    await page.getByRole('radio', { name: /Pase de 7 días/ }).check();
+    await page.getByRole('button', { name: 'Enviar captura' }).click();
+    await expect(page.getByText('Elige la foto o la captura de pantalla del pago.')).toBeVisible();
+    await enviar('corregido.png');
+    await admin.reload();
+    await fila.getByRole('button', { name: 'Aprobar' }).click();
+    await fila.getByRole('button', { name: 'Sí, aprobar' }).click();
+    await expect(fila).toHaveCount(0);
+    expect((await apiComo(page, uidDe(clave), '/negocio')).vence_en).toBe(antes.vence_en + 7 * 86_400_000);
+    await abrir('Mostrador');
+    await abrir('Suscripción');
+    await expect(page.getByText('Activo', { exact: true })).toBeVisible();
+    await expect(page.getByText('Lo estamos revisando')).toHaveCount(0);
+    await expect(page.getByRole('banner')).toContainText('Te quedan 10 días');
+    await sinDesborde(page);
+    await admin.getByRole('link', { name: 'Negocios', exact: true }).click();
+    await admin.getByLabel('Buscar negocio').fill(tienda);
+    await admin.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await expect(admin.getByText(`1 negocio con «${tienda}»`)).toBeVisible();
+    const accion = async (nombre: string, resultado: string) => {
+      await fila.getByRole('button', { name: nombre, exact: true }).click();
+      await fila.getByLabel('Motivo').fill('Control de acceso del piloto');
+      await fila.getByRole('button', { name: `Sí, ${nombre.toLowerCase()}` }).click();
+      await expect(fila).toContainText(resultado);
+    };
+    await accion('Suspender', 'quedó suspendida');
+    await abrir('Mostrador');
+    await expect(page.getByText('Tu tienda está suspendida')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Secciones' })).toHaveCount(0);
+    await accion('Reactivar', 'quedó reactivada');
+    // Chrome sin ventana no garantiza cambios de foco entre dos contextos aislados.
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByRole('heading', { name: 'Mostrador', level: 1 })).toBeVisible();
+    await sinDesborde(page);
+  } finally {
+    await admin.close();
+  }
 });

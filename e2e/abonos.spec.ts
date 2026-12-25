@@ -7,8 +7,7 @@
 // que ya prueban src/worker/whatsapp/procesar.test.ts y abonos.test.ts) y se anota en el informe de Playwright.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { apiComo, captura, sinDesborde, SUFIJO, tiendaNueva, tokenComo, uidDe, whatsappImagen } from './ayudas';
@@ -27,21 +26,20 @@ function medioDeMuestra(id: string): Buffer {
 function sembrarLocal(negocio: string, deudor: string) {
   const estado = process.env.E2E_ESTADO;
   expect(estado, 'la siembra local necesita E2E_ESTADO (carpeta propia de D1 y R2)').toBeTruthy();
-  const wrangler = (...args: string[]) => execFileSync('pnpm', ['exec', 'wrangler', ...args, '--local', '--persist-to', estado!], { stdio: 'pipe', env: { ...process.env, CI: '1' } });
-  const carpeta = mkdtempSync(join(tmpdir(), 'tln-abonos-'));
+  // En Windows pnpm puede ser un .cmd. Ejecutar el CLI local con Node evita el shell y deja los recibos en memoria.
+  const cli = join(process.cwd(), 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+  const wrangler = (args: string[], input?: Buffer) => execFileSync(process.execPath, [cli, ...args, '--local', '--persist-to', estado!], { input, stdio: 'pipe', env: { ...process.env, CI: '1' } });
   const ahora = Date.now();
   const filas = ['sim-recibo-1', 'sim-recibo-2'].map((medio, i) => {
     const bytes = medioDeMuestra(medio);
     const clave = `negocios/${negocio}/comprobantes/${createHash('sha256').update(bytes).digest('hex')}.png`;
-    const archivo = join(carpeta, `${medio}.png`);
-    writeFileSync(archivo, bytes);
-    wrangler('r2', 'object', 'put', `tulistanegra-archivos/${clave}`, '--file', archivo, '--content-type', 'image/png');
+    wrangler(['r2', 'object', 'put', `tulistanegra-archivos/${clave}`, '--pipe', '--content-type', 'image/png'], bytes);
     const id = `mov_${createHash('sha256').update(`${negocio}${medio}${ahora}`).digest('hex').slice(0, 32)}`;
     return `('${id}', '${negocio}', '${deudor}', 'wa:wamid.E2E.${ahora}.${i}', 'ABONO', ${SALDO}, 'PENDIENTE_VERIFICACION_WHATSAPP',
       'Comprobante por WhatsApp (monto sugerido: el saldo al recibirlo; verifícalo antes de aprobar)', '${clave}', ${ahora - 60_000 + i * 30_000}, 'WHATSAPP_BOT')`;
   });
-  wrangler('d1', 'execute', 'tulistanegra', '--command',
-    `INSERT INTO ledger_transactions (id, business_id, debtor_id, request_id, type, amount_cop, status, description, evidence_r2_key, created_at, source) VALUES ${filas.join(', ')}`);
+  wrangler(['d1', 'execute', 'tulistanegra', '--command',
+    `INSERT INTO ledger_transactions (id, business_id, debtor_id, request_id, type, amount_cop, status, description, evidence_r2_key, created_at, source) VALUES ${filas.join(', ')}`]);
 }
 
 async function sembrarPendientes(pagina: Page, uid: string, telefono: string, deudor: string): Promise<'webhook' | 'local'> {

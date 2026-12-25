@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { apiComo, sinDesborde, SUFIJO, tiendaNueva, uidDe } from './ayudas';
 
-test('avisos al registrar datos y antes de compartir cobros o recibos', async ({ page, context }, info) => {
+test('avisos al registrar datos y antes de compartir cobros o recibos', async ({ page }, info) => {
   const movil = info.project.name === 'movil-360';
-  await context.setExtraHTTPHeaders({ 'CF-Connecting-IP': `198.19.253.${1 + Number(SUFIJO) % 254}` });
   const clave = `avisos_contacto_${info.project.name}`;
   await tiendaNueva(page, clave, movil ? '338' : '339');
   await page.getByRole('button', { name: 'Crear mi primer deudor' }).click();

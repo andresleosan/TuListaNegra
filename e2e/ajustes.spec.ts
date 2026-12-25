@@ -124,18 +124,20 @@ test('guardar ajustes, recargar, verlos en los cobros; vencida no cambia nada', 
 
   // Tienda vencida desde el principio: se ve todo, nada se puede cambiar y el enlace lleva a Suscripción.
   await page.unroute('**/api/negocio');
+  const negocio = await apiComo(page, uidDe(clave), '/negocio');
+  const vencido = { ...negocio, estado: 'EXPIRED_READONLY', permisos: { ver: true, escribir: false, ia: false }, vence_en: Date.now() - 3_600_000 };
   await page.route('**/api/negocio', async (ruta) => {
     if (ruta.request().method() !== 'GET') return ruta.fallback();
-    const respuesta = await ruta.fetch();
-    const negocio = await respuesta.json();
-    await ruta.fulfill({ response: respuesta, json: { ...negocio, estado: 'EXPIRED_READONLY', permisos: { ver: true, escribir: false, ia: false }, vence_en: Date.now() - 3_600_000 } });
+    await ruta.fulfill({ json: vencido });
   });
   await page.reload();
   await expect(page.getByText('Tu plan venció: puedes ver tus ajustes, pero no cambiarlos')).toBeVisible();
   await expect(medios).toHaveValue(MEDIOS);
   await expect(medios).toBeDisabled();
   await expect(page.getByRole('radio', { name: /Aviso firme/ })).toBeDisabled();
+  const actualizado = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith('/api/negocio'));
   await page.getByRole('link', { name: 'Renovar mi plan' }).click();
+  expect((await (await actualizado).json()).estado).toBe('EXPIRED_READONLY');
   await expect(page.getByRole('heading', { name: 'Suscripción', level: 1 })).toBeVisible();
   await expect(page.getByText('Vencido', { exact: true })).toBeVisible();
   await sinDesborde(page);

@@ -9,10 +9,16 @@ async function entrar(pagina: Page, correo: string, uid: string) {
 
 const captura = (pagina: Page, nombre: string) => capturaEn(pagina, `AUT-02-${nombre}`);
 
+// Cada tamaño de pantalla tiene su propia red ficticia para comprobar también los rechazos.
+test.beforeEach(async ({ context }, info) => {
+  const red = info.project.name === 'movil-360' ? 247 : 248;
+  await context.setExtraHTTPHeaders({ 'CF-Connecting-IP': `198.19.${red}.${1 + Number(SUFIJO) % 254}` });
+});
+
 test('entrar → alta → mostrador vacío con «Te quedan 3 días»; recargar; salir', async ({ page }, info) => {
   const ancho = page.viewportSize()!.width;
   const movil = info.project.name === 'movil-360';
-  // Mismo teléfono que usa después la prueba del teléfono repetido (solo en móvil).
+  // Mismo teléfono que usa después la prueba del teléfono repetido.
   const telefono = movil ? `300${SUFIJO}` : `310${SUFIJO}`;
   const errores: string[] = [];
   // El único error de consola esperado: el 404 `sin_negocio` con el que la API dice que la cuenta aún no tiene tienda.
@@ -76,11 +82,9 @@ test('entrar → alta → mostrador vacío con «Te quedan 3 días»; recargar; 
 });
 
 test.describe('rechazos', () => {
-  test.skip(({ viewport }) => viewport?.width !== 360, 'Basta comprobarlos en móvil: una ejecución hace 4 altas, por debajo del límite de 5 por minuto e IP.');
-
-  test('otra cuenta piloto con el mismo teléfono: error visible junto al campo', async ({ page }) => {
+  test('otra cuenta piloto con el mismo teléfono: error visible junto al campo', async ({ page }, info) => {
     await entrar(page, 'piloto2@ejemplo.test', `e2e_${SUFIJO}_otra`);
-    await llenarAlta(page, 'Tienda Doña Yuleidy', `+57 300${SUFIJO}`);
+    await llenarAlta(page, 'Tienda Doña Yuleidy', `+57 ${info.project.name === 'movil-360' ? 300 : 310}${SUFIJO}`);
     await expect(page.getByText('Ese WhatsApp ya está registrado en otra tienda.')).toBeVisible();
     await expect(page.getByLabel('WhatsApp de la tienda')).toBeFocused();
     // No se pierde lo escrito ni se crea la tienda.

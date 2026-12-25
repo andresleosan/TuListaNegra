@@ -28,6 +28,8 @@ export async function llenarAlta(pagina: Page, nombre: string, telefono: string)
  * `prefijo`: tres dígitos que empiezan por 3 y que ningún otro recorrido usa (el teléfono de la tienda es único).
  */
 export async function tiendaNueva(pagina: Page, clave: string, prefijo: string, nombre = 'Tienda La Esquina de Rubi') {
+  // Cada tienda del simulador tiene su propia IP local ficticia. Los reintentos conservan la misma.
+  await pagina.context().setExtraHTTPHeaders({ 'CF-Connecting-IP': `198.19.${Number(prefijo.slice(1))}.${1 + Number(SUFIJO) % 254}` });
   await entrar(pagina, 'piloto@ejemplo.test', `e2e_${SUFIJO}_${clave}`);
   await expect(pagina.getByRole('heading', { name: 'Crea tu tienda' })).toBeVisible();
   await llenarAlta(pagina, nombre, `${prefijo}${SUFIJO}`);
