@@ -43,6 +43,9 @@ export const businesses = sqliteTable(
     default_alert_days: integer().notNull().default(30),
     sarin_settings_json: text(),
     terms_accepted_at: integer().notNull(),
+    // NULL en altas anteriores a la migración de versiones. La fecha no acredita qué texto se mostró.
+    terms_version: text(),
+    privacy_notice_version: text(),
     created_at: integer().notNull(),
   },
   (t) => [

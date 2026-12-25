@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { type EstadoNegocio, estadoEfectivo, PERMISOS } from '../../shared/acceso';
 import { TONOS, type Tono } from '../../shared/cobro';
 import { nuevoId } from '../../shared/ids';
+import { VERSIONES_ALTA } from '../../shared/legal';
 import { normalizarTelefono } from '../../shared/telefono';
 import type { AppEnv, Sesion } from '../auth';
 import { bd } from '../db';
@@ -35,6 +36,11 @@ function cuerpoNegocio(n: Negocio, estado: EstadoNegocio, env: Env) {
   return {
     id: n.id,
     name: n.name,
+    aceptacion: {
+      fecha: n.terms_accepted_at,
+      version_terminos: n.terms_version,
+      version_privacidad: n.privacy_notice_version,
+    },
     estado,
     permisos,
     plan: n.subscription_plan,
@@ -106,6 +112,9 @@ const Alta = z
     pais: z.string().default('CO'), // país del teléfono; el prefijo lo pone el servidor (E.164)
     whatsapp_phone: z.string(),
     acepta_terminos: z.literal(true),
+    // Se validan después de los campos del formulario para distinguir la versión obsoleta (409).
+    version_terminos: z.unknown().optional(),
+    version_privacidad: z.unknown().optional(),
   })
   // `when` siempre: así el teléfono se reporta junto con los demás campos malos, como antes.
   .refine(telefonoValido, { path: ['whatsapp_phone'], message: 'No es un celular del país elegido', when: () => true })
@@ -126,6 +135,10 @@ negocio.post('/', limitar('LIMITE_ALTAS', ipDe), async (c) => {
   if (!datos.success) {
     return c.json({ error: 'datos_invalidos', campos: [...new Set(datos.error.issues.map((i) => String(i.path[0] ?? '')))] }, 400);
   }
+  // Un formulario anterior al despliegue no puede acreditar la aceptación de un texto más reciente.
+  if (datos.data.version_terminos !== VERSIONES_ALTA.version_terminos || datos.data.version_privacidad !== VERSIONES_ALTA.version_privacidad) {
+    return c.json({ error: 'version_legal_desactualizada' }, 409);
+  }
 
   const ahora = Date.now();
   const db = bd(c.env);
@@ -142,6 +155,8 @@ negocio.post('/', limitar('LIMITE_ALTAS', ipDe), async (c) => {
         subscription_expires_at: ahora + PLANES.TRIAL_3D.duracion_ms,
         quota_cycle_started_at: ahora,
         terms_accepted_at: ahora,
+        terms_version: VERSIONES_ALTA.version_terminos,
+        privacy_notice_version: VERSIONES_ALTA.version_privacidad,
         created_at: ahora,
       })
       .returning();

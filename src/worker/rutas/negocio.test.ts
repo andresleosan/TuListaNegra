@@ -2,9 +2,10 @@
 import { env } from 'cloudflare:workers';
 import { eq } from 'drizzle-orm';
 import { describe, expect, test } from 'vitest';
+import { VERSIONES_ALTA } from '../../shared/legal';
 import { bd } from '../db';
 import { businesses } from '../db/schema';
-import { HORA } from '../test/datos';
+import { HORA, sembrarNegocio } from '../test/datos';
 import { api } from '../test/sesion';
 
 const PILOTO = 'piloto@ejemplo.test';
@@ -13,7 +14,7 @@ const ADMIN = 'admin@ejemplo.test';
 const CERRADO: Env = { ...env, SIGNUP_READY: '0', PILOT_EMAILS: ` otro@ejemplo.test , ${PILOTO.toUpperCase()} `, SUPERADMIN_EMAILS: ADMIN };
 const ABIERTO: Env = { ...env, SIGNUP_READY: '1', PILOT_EMAILS: undefined, SUPERADMIN_EMAILS: undefined };
 
-const DATOS = { name: 'Tienda La Esquina', whatsapp_phone: '300 123 4567', acepta_terminos: true };
+const DATOS = { name: 'Tienda La Esquina', whatsapp_phone: '300 123 4567', acepta_terminos: true, ...VERSIONES_ALTA };
 
 type Sesion = Parameters<typeof api>[1];
 
@@ -21,6 +22,55 @@ const alta = (claims: Sesion = { uid: 'uid_1', email: PILOTO }, cuerpo: unknown 
   api('/api/negocio', claims, { method: 'POST', body: JSON.stringify(cuerpo), ...init }, entorno);
 
 const filas = () => bd(env).select().from(businesses).all();
+
+describe('versiones del alta', () => {
+  test.each([
+    ['sin términos', { version_terminos: undefined }],
+    ['sin aviso', { version_privacidad: undefined }],
+    ['términos anteriores', { version_terminos: 'anterior' }],
+    ['aviso anterior', { version_privacidad: 'anterior' }],
+    ['tipo incorrecto', { version_terminos: [VERSIONES_ALTA.version_terminos] }],
+    ['aviso nulo', { version_privacidad: null }],
+  ])('%s → 409 sin crear la tienda', async (_caso, cambio) => {
+    const res = await alta(undefined, { ...DATOS, ...cambio });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'version_legal_desactualizada' });
+    expect(await filas()).toEqual([]);
+  });
+
+  test('una sesión no invitada sigue recibiendo 403 aunque falten las versiones', async () => {
+    const res = await alta({ email: 'ajeno@ejemplo.test' }, { ...DATOS, version_privacidad: undefined });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'registro_cerrado' });
+  });
+
+  test('el alta guarda las versiones del servidor junto a la fecha y los ajustes no pueden cambiarlas', async () => {
+    const falsas = { terms_version: 'otra', privacy_notice_version: 'otra', terms_accepted_at: 1 };
+    const res = await alta(undefined, { ...DATOS, ...falsas });
+    expect(res.status).toBe(201);
+    const [fila] = await filas();
+    const aceptacion = { ...VERSIONES_ALTA, fecha: fila!.created_at };
+    expect(await res.json()).toMatchObject({ aceptacion });
+    const ajuste = await api('/api/negocio', { uid: 'uid_1', email: PILOTO }, {
+      method: 'PATCH', body: JSON.stringify({ default_alert_days: 20, ...falsas }),
+    });
+    expect(ajuste.status).toBe(200);
+    expect(await ajuste.json()).toMatchObject({ aceptacion, default_alert_days: 20 });
+    expect((await filas())[0]).toMatchObject({
+      terms_version: VERSIONES_ALTA.version_terminos,
+      privacy_notice_version: VERSIONES_ALTA.version_privacidad,
+      terms_accepted_at: fila!.created_at,
+    });
+  });
+
+  test('una tienda previa conserva su fecha sin atribuirle textos que no vio', async () => {
+    const previa = await sembrarNegocio();
+    const res = await api('/api/negocio', { uid: 'uid_1' });
+    expect(await res.json()).toMatchObject({
+      aceptacion: { fecha: previa.terms_accepted_at, version_terminos: null, version_privacidad: null },
+    });
+  });
+});
 
 describe('alta correcta', () => {
   test('crea el negocio en prueba de 72 h exactas y responde como GET /api/negocio', async () => {
