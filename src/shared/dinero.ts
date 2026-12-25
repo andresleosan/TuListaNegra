@@ -9,3 +9,7 @@ export function formatoCOP(valor: number): string {
 
 /** Tope razonable para cualquier monto que entra al sistema (B5): cien millones de pesos. */
 export const MONTO_MAXIMO_COP = 100_000_000;
+
+/** Acepta pesos con separadores de miles. Las 15 cifras significativas caben en un entero exacto
+ * y dejan visibles los ceros de más para rechazar el monto. Cortar en 9 convertía mil millones en cien. */
+export const aPesos = (texto: string) => Number(texto.replace(/\D/g, '').replace(/^0+/, '').slice(0, 15));

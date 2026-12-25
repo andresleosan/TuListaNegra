@@ -88,7 +88,10 @@ export async function registrarMovimiento(env: Env, m: NuevoMovimiento, ahora = 
     return { ok: true, movimiento: previo, repetido: true };
   }
 
-  if (insertadas === 1) return { ok: true, movimiento: (await existente())!, repetido: false };
+  // Al reintentar un abono que saldó la cuenta o un fiado que alcanzó el tope, el SELECT ya no
+  // produce filas y no se ejecuta el disparador. Antes de explicar un rechazo, buscar su recibo.
+  const registrado = await existente();
+  if (registrado) return { ok: true, movimiento: registrado, repetido: insertadas !== 1 };
 
   // No entró: se averigua por qué para explicárselo al tendero. Nada quedó escrito.
   const deudor = await db.prepare('SELECT current_balance_cop AS saldo, credit_limit_cop AS tope FROM debtors WHERE id = ? AND business_id = ?')

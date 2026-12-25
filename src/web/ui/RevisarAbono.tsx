@@ -1,7 +1,7 @@
 // Un comprobante que llegó por WhatsApp (WAP-06): la foto, el monto (editable) y Aprobar o Rechazar con confirmación.
 // El monto sugerido es el saldo del deudor (nadie leyó la imagen): el tendero lo ve junto a la foto antes de aprobar.
 import { type FormEvent, useEffect, useState } from 'react';
-import { formatoCOP } from '../../shared/dinero';
+import { aPesos, formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
 import { api, apiArchivo, type AbonoRevisado, ErrorApi } from '../api';
 import { Enlace } from '../ruta';
 import { Aviso } from './Aviso';
@@ -23,7 +23,6 @@ type Props = {
 
 const recibido = (ms: number) =>
   new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' }).format(ms);
-const aPesos = (texto: string) => Number(texto.replace(/\D/g, '').slice(0, 9)) || 0;
 const miles = (valor: number) => (valor ? formatoCOP(valor).slice(2) : '');
 
 function Foto({ clave, nombre }: { clave: string | null; nombre: string }) {
@@ -66,6 +65,7 @@ export function RevisarAbono({ abono, nombre, saldo, puedeEscribir, alRevisar, a
 
   function revisarMonto(): string | null {
     if (monto <= 0) return 'Escribe cuánto pagó según la foto: un valor mayor que cero.';
+    if (monto > MONTO_MAXIMO_COP) return `El monto máximo es ${formatoCOP(MONTO_MAXIMO_COP)}. Revisa los ceros.`;
     if (monto > saldo) return `Debe hoy ${formatoCOP(saldo)}: el abono no puede pasar de ahí.`;
     return null;
   }

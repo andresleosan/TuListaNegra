@@ -80,6 +80,34 @@ describe('fiar, abonar y ajustar', () => {
 });
 
 describe('idempotencia', () => {
+  test.each(['FIADO', 'ABONO'] as const)('reintentar el %s ya confirmado devuelve su recibo aun si repetir el cálculo excedería el tope o el saldo', async (type) => {
+    await sembrarNegocio();
+    const d = await deudorNuevo('uid_1', { credit_limit_cop: 5_000 });
+    if (type === 'ABONO') await fiar(d.id, 5_000);
+    const datos = { type, amount_cop: 5_000, request_id: rid() };
+    const original = await json(mover(d.id, datos));
+    const repeticion = await mover(d.id, datos);
+    expect(repeticion.status).toBe(200);
+    expect(await repeticion.json()).toEqual({ ...original, repetido: true });
+    expect((await ficha(d.id)).current_balance_cop).toBe(type === 'FIADO' ? 5_000 : 0);
+    expect((await json(api(`/api/deudores/${d.id}/movimientos`))).movimientos).toHaveLength(type === 'FIADO' ? 1 : 2);
+    expect(await descuadrados()).toEqual([]);
+  });
+
+  test('un identificador repetido con otro monto o tipo no confirma la operación equivocada', async () => {
+    await sembrarNegocio();
+    const d = await deudorNuevo();
+    const datos = { type: 'FIADO', amount_cop: 5_000, request_id: rid() };
+    await mover(d.id, datos);
+    for (const cambio of [{ amount_cop: 4_000 }, { type: 'ABONO' }]) {
+      const res = await mover(d.id, { ...datos, ...cambio });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: 'request_id_usado' });
+    }
+    expect((await ficha(d.id)).current_balance_cop).toBe(5_000);
+    expect(await descuadrados()).toEqual([]);
+  });
+
   test('repetir request_id no crea otro movimiento ni mueve el saldo', async () => {
     await sembrarNegocio();
     const d = await deudorNuevo();

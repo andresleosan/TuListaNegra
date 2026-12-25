@@ -3,7 +3,7 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { buscar, buscarCandidatos } from '../../shared/buscar';
 import { type DeudorResumen, estadoDeudor } from '../../shared/deudor';
-import { formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
+import { aPesos, formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
 import { type AbonoPendiente, api, ErrorApi, type Negocio } from '../api';
 import { refrescarCartera, useCartera } from '../cartera';
 import { Enlace } from '../ruta';
@@ -26,7 +26,6 @@ type Hecho = { id: string; tipo: Tipo; monto: number; saldo: number; movimiento:
 const comoError = (e: unknown) => (e instanceof ErrorApi ? e : new ErrorApi(0, 'error_desconocido'));
 /** `5.000` sin el signo: lo que se ve dentro del campo de monto. */
 const miles = (valor: number) => formatoCOP(valor).slice(2);
-const aPesos = (texto: string) => Number(texto.replace(/\D/g, '').slice(0, 9)) || 0;
 
 const hora = (ms: number) => new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' }).format(ms);
 const dia = (ms: number) => new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeZone: 'America/Bogota' }).format(ms);
@@ -38,6 +37,7 @@ function textoDeFallo(f: ErrorApi): { titulo: string; texto: string } {
   if (f.status === 403) return { titulo: 'Tu plan no permite anotar', texto: 'Puedes consultar tu libro, pero para anotar necesitas un pase vigente.' };
   if (f.status === 401) return { titulo: 'Tu sesión venció', texto: 'Sal y vuelve a entrar. Lo anotado antes sigue guardado.' };
   if (f.error === 'no_encontrado') return { titulo: 'Este deudor ya no está', texto: 'Puede que lo hayan archivado. Busca de nuevo.' };
+  if (f.error === 'request_id_usado') return { titulo: 'Este intento ya tiene otro movimiento', texto: 'Revisa el recibo en la ficha antes de volver a fiar o abonar. Si necesitas hacer otra operación, cancela y empieza de nuevo.' };
   return { titulo: 'No pudimos anotarlo', texto: 'Es un problema nuestro, no tuyo. Intenta de nuevo en un momento.' };
 }
 
@@ -399,6 +399,10 @@ function useAnotar(d: DeudorResumen, tipo: Tipo, alTerminar: (h: Hecho) => void,
     } catch (err) {
       const f = comoError(err);
       setEnviando(false);
+      // Si el saldo cambió en otra pestaña, actualizar también el renglón y el botón «Todo».
+      if (f.error === 'supera_tope' || f.error === 'supera_saldo' || f.error === 'request_id_usado') {
+        void refrescarCartera().catch(() => {});
+      }
       if (f.error === 'supera_tope') return setTopeDelServidor({ saldo: Number(f.datos.saldo), tope: Number(f.datos.tope) });
       if (f.error === 'supera_saldo') return setError(`Ahora debe ${formatoCOP(Number(f.datos.saldo))}: no puede abonar más que eso.`);
       if (f.error === 'datos_invalidos') return setError('No pudimos aceptar este monto. Revísalo y vuelve a intentar.');
@@ -733,7 +737,7 @@ function Propuesta({ deudor: d, tipo, monto, entendido, alCancelar, alTerminar }
 function NuevoDeudor({ inicial, alCrear, alCancelar }: { inicial: string; alCrear: (d: DeudorResumen) => void; alCancelar: () => void }) {
   const [nombre, setNombre] = useState(inicial);
   const [apodo, setApodo] = useState('');
-  const [tope, setTope] = useState(0);
+  const [tope, setTope] = useState<number>();
   const [errores, setErrores] = useState<{ nombre?: string; apodo?: string; tope?: string }>({});
   const [fallo, setFallo] = useState<ErrorApi | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -744,13 +748,17 @@ function NuevoDeudor({ inicial, alCrear, alCancelar }: { inicial: string; alCrea
       setErrores({ nombre: 'Escribe el nombre o el apodo con que lo conoces.' });
       return document.getElementById('mostrador-nombre')?.focus();
     }
+    if (tope !== undefined && tope > MONTO_MAXIMO_COP) {
+      setErrores({ tope: `El tope va de $ 0 a ${formatoCOP(MONTO_MAXIMO_COP)}. Revisa los ceros.` });
+      return document.getElementById('mostrador-tope')?.focus();
+    }
     setErrores({});
     setFallo(null);
     setEnviando(true);
     try {
       const d = await api<DeudorResumen>('/deudores', {
         metodo: 'POST',
-        cuerpo: { full_name: nombre.trim(), alias_reference: apodo.trim() || undefined, credit_limit_cop: tope || undefined },
+        cuerpo: { full_name: nombre.trim(), alias_reference: apodo.trim() || undefined, credit_limit_cop: tope },
       });
       await refrescarCartera().catch(() => {});
       alCrear(d);
@@ -800,13 +808,17 @@ function NuevoDeudor({ inicial, alCrear, alCancelar }: { inicial: string; alCrea
           error={errores.apodo}
         />
         <Campo
+          id="mostrador-tope"
           etiqueta="Tope de crédito (opcional)"
           ayuda="Hasta cuánto le fías. Si lo pasa, te avisamos. Vacío: sin tope."
           inputMode="numeric"
           autoComplete="off"
           className="mostrador__monto"
-          value={tope ? miles(tope) : ''}
-          onChange={(e) => setTope(aPesos(e.target.value))}
+          value={tope === undefined ? '' : miles(tope)}
+          onChange={(e) => {
+            setTope(/\d/.test(e.target.value) ? aPesos(e.target.value) : undefined);
+            if (errores.tope) setErrores((x) => ({ ...x, tope: undefined }));
+          }}
           error={errores.tope}
         />
         {fallo?.error === 'limite_deudores' ? (

@@ -1,7 +1,7 @@
 // Migrador de cuadernos (IAS-04): foto → tabla de nombre, apodo y saldo que el tendero corrige mirando la foto → importar.
 // Leer la foto no escribe nada en el libro (A1.3): los deudores solo entran al tocar «Sí, pasar a mi libro».
 import { type FormEvent, useEffect, useState } from 'react';
-import { formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
+import { aPesos, formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
 import { api, apiArchivo, ErrorApi, type Negocio } from '../api';
 import { refrescarCartera } from '../cartera';
 import { Enlace } from '../ruta';
@@ -32,7 +32,6 @@ const renglon = (nombre = '', apodo = '', saldo = 0): Renglon => ({ id: ++siguie
 const comoError = (e: unknown) => (e instanceof ErrorApi ? e : new ErrorApi(0, 'error_desconocido'));
 /** `5.000` sin el signo: lo que se ve dentro del campo de saldo. */
 const miles = (valor: number) => formatoCOP(valor).slice(2);
-const aPesos = (texto: string) => Number(texto.replace(/\D/g, '').slice(0, 9)) || 0;
 const deudores = (n: number) => `${n} ${n === 1 ? 'deudor' : 'deudores'}`;
 
 function revisarFoto(archivo: File | null): string | null {

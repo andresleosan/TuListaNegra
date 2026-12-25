@@ -1,10 +1,62 @@
 // MOS-01 y MOS-02: buscar en la copia local, fiar $ 5.000 en 3 toques, abonar, alerta de tope, sin conexión y solo consulta.
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { apiComo, captura, sinDesborde, tiendaNueva, uidDe } from './ayudas';
+import { apiComo, captura, sinDesborde, SUFIJO, tiendaNueva, uidDe } from './ayudas';
 
 const lista = (pagina: Page) => pagina.getByRole('list', { name: 'Deudores' });
 const fila = (pagina: Page, texto: string) => lista(pagina).getByRole('listitem').filter({ hasText: texto });
 const nombresDeBases = (pagina: Page) => pagina.evaluate(async () => (await indexedDB.databases()).map((b) => b.name));
+
+test('mostrador: conserva un tope de cero y rechaza montos grandes sin recortar ceros', async ({ page, context }, info) => {
+  await context.setExtraHTTPHeaders({ 'CF-Connecting-IP': `198.19.251.${1 + Number(SUFIJO) % 254}` });
+  const clave = `mos-topes-${info.project.name}`;
+  await tiendaNueva(page, clave, info.project.name === 'movil-360' ? '368' : '369');
+  await page.getByRole('button', { name: 'Crear mi primer deudor' }).click();
+  await page.getByLabel('Nombre o apodo').fill('Cliente sin cupo');
+  const tope = page.getByLabel('Tope de crédito (opcional)');
+  await tope.fill('1000000000');
+  await expect(tope).toHaveValue('1.000.000.000');
+  await page.getByRole('button', { name: 'Anotar deudor' }).click();
+  await expect(tope).toHaveAccessibleDescription(/Revisa los ceros/);
+  await tope.fill('0');
+  await expect(tope).toHaveValue('0');
+  await page.getByRole('button', { name: 'Anotar deudor' }).click();
+  const cliente = fila(page, 'Cliente sin cupo');
+  await cliente.getByRole('button', { name: /Fiar/ }).click();
+  const monto = cliente.getByLabel('¿Cuánto le fías?');
+  await monto.fill('1000000000');
+  await expect(monto).toHaveValue('1.000.000.000');
+  await cliente.getByRole('button', { name: /^Fiar \$/ }).click();
+  await expect(cliente.getByText(/El monto máximo es/)).toBeVisible();
+  const { deudores } = await apiComo(page, uidDe(clave), '/deudores');
+  expect(deudores[0]).toMatchObject({ credit_limit_cop: 0, current_balance_cop: 0 });
+  await monto.fill('5000');
+  await expect(cliente.getByRole('alert')).toContainText('su tope es $ 0');
+  await expect(cliente.getByRole('button', { name: 'Fiar $ 5.000 de todas formas' })).toBeVisible();
+  await sinDesborde(page);
+});
+
+test('mostrador: Todo refleja el saldo nuevo si otra pestaña acaba de registrar un abono', async ({ page, context }, info) => {
+  await context.setExtraHTTPHeaders({ 'CF-Connecting-IP': `198.19.250.${1 + Number(SUFIJO) % 254}` });
+  const clave = `mos-saldo-${info.project.name}`;
+  const uid = uidDe(clave);
+  await tiendaNueva(page, clave, info.project.name === 'movil-360' ? '392' : '393');
+  const cliente = await apiComo(page, uid, '/deudores', { metodo: 'POST', cuerpo: { full_name: 'Cliente con abono' } });
+  const ruta = `/deudores/${cliente.id}/movimientos`;
+  await apiComo(page, uid, ruta, { metodo: 'POST', cuerpo: { request_id: 'credito_1', type: 'FIADO', amount_cop: 10_000 } });
+  await page.reload();
+  const renglon = fila(page, 'Cliente con abono');
+  await renglon.getByRole('button', { name: /Abonar/ }).click();
+  await renglon.getByRole('button', { name: 'Todo: $ 10.000' }).click();
+  await apiComo(page, uid, ruta, { metodo: 'POST', cuerpo: { request_id: 'pago_otra_pestana', type: 'ABONO', amount_cop: 3_000 } });
+  await renglon.getByRole('button', { name: 'Abonar $ 10.000' }).click();
+  await expect(renglon.getByRole('alert')).toContainText('Ahora debe $ 7.000');
+  await expect(renglon.locator('.mostrador__saldo')).toHaveText('$ 7.000');
+  await renglon.getByRole('button', { name: 'Todo: $ 7.000' }).click();
+  await renglon.getByRole('button', { name: 'Abonar $ 7.000' }).click();
+  await expect(renglon.locator('.mostrador__saldo')).toHaveText('$ 0');
+  await expect(renglon.getByRole('link', { name: 'Ver recibo' })).toBeVisible();
+  expect((await apiComo(page, uid, ruta)).movimientos).toHaveLength(3);
+});
 
 test('mostrador: crear, buscar, fiar en 3 toques, abonar, tope, sin conexión, solo consulta y salir', async ({ page, context }, info) => {
   const ancho = page.viewportSize()!.width;
