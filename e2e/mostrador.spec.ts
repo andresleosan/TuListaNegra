@@ -43,7 +43,14 @@ test('mostrador: Todo refleja el saldo nuevo si otra pestaña acaba de registrar
   const cliente = await apiComo(page, uid, '/deudores', { metodo: 'POST', cuerpo: { full_name: 'Cliente con abono' } });
   const ruta = `/deudores/${cliente.id}/movimientos`;
   await apiComo(page, uid, ruta, { metodo: 'POST', cuerpo: { request_id: 'credito_1', type: 'FIADO', amount_cop: 10_000 } });
+  // El aviso de un comprobante pendiente debe quedar sincronizado con el saldo de la fila.
+  await page.route('**/api/abonos', (peticion) => peticion.fulfill({ json: { pendientes: [{
+    id: 'mov_pendiente', debtor_id: cliente.id, amount_cop: 1_000, created_at: Date.now(), evidence_r2_key: null,
+    full_name: cliente.full_name, unique_code: cliente.unique_code, current_balance_cop: 10_000,
+  }] } }));
   await page.reload();
+  const pendientes = page.getByRole('list', { name: 'Comprobantes por revisar' });
+  await expect(pendientes).toContainText('debe $ 10.000');
   const renglon = fila(page, 'Cliente con abono');
   await renglon.getByRole('button', { name: /Abonar/ }).click();
   await renglon.getByRole('button', { name: 'Todo: $ 10.000' }).click();
@@ -54,6 +61,7 @@ test('mostrador: Todo refleja el saldo nuevo si otra pestaña acaba de registrar
   await renglon.getByRole('button', { name: 'Todo: $ 7.000' }).click();
   await renglon.getByRole('button', { name: 'Abonar $ 7.000' }).click();
   await expect(renglon.locator('.mostrador__saldo')).toHaveText('$ 0');
+  await expect(pendientes).toContainText('debe $ 0');
   await expect(renglon.getByRole('link', { name: 'Ver recibo' })).toBeVisible();
   expect((await apiComo(page, uid, ruta)).movimientos).toHaveLength(3);
 });

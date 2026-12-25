@@ -250,7 +250,7 @@ export function Mostrador({ negocio }: { negocio: Negocio }) {
           </p>
         </Aviso>
       )}
-      {pendientes.length > 0 && <ComprobantesPorRevisar pendientes={pendientes} />}
+      {pendientes.length > 0 && <ComprobantesPorRevisar pendientes={pendientes} deudores={deudores} />}
       {cuerpo}
       {negocio.vence_en !== null && !negocio.gratis && (
         <Tarjeta crema>
@@ -275,7 +275,9 @@ export function Mostrador({ negocio }: { negocio: Negocio }) {
 }
 
 /** Aviso en la app de los comprobantes por WhatsApp (B4, «doble aviso»): uno por deudor, con enlace a su ficha. */
-function ComprobantesPorRevisar({ pendientes }: { pendientes: AbonoPendiente[] }) {
+function ComprobantesPorRevisar({ pendientes, deudores }: { pendientes: AbonoPendiente[]; deudores: DeudorResumen[] }) {
+  // La cartera se actualiza tras cada movimiento. Si el cliente está archivado solo figura en el aviso.
+  const saldos = useMemo(() => new Map(deudores.map((d) => [d.id, d.current_balance_cop])), [deudores]);
   const porDeudor = new Map<string, AbonoPendiente[]>();
   for (const p of pendientes) porDeudor.set(p.debtor_id, [...(porDeudor.get(p.debtor_id) ?? []), p]);
   const n = pendientes.length;
@@ -289,7 +291,7 @@ function ComprobantesPorRevisar({ pendientes }: { pendientes: AbonoPendiente[] }
             <li key={d.debtor_id}>
               <span>
                 <strong>{d.full_name}</strong> <code>{d.unique_code}</code>
-                <span className="mostrador__nota"> · {lista.length === 1 ? '1 comprobante' : `${lista.length} comprobantes`} · debe <Monto valor={d.current_balance_cop} /></span>
+                <span className="mostrador__nota"> · {lista.length === 1 ? '1 comprobante' : `${lista.length} comprobantes`} · debe <Monto valor={saldos.get(d.debtor_id) ?? d.current_balance_cop} /></span>
               </span>
               <Enlace a={`/deudor/${d.debtor_id}`} className="mostrador__revisar" aria-label={`Revisar los comprobantes de ${d.full_name}`}>
                 Revisar

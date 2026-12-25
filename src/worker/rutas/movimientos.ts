@@ -40,10 +40,6 @@ movimientos.post('/', async (c) => {
   const { origen, ...datos } = d;
   const r = await registrarMovimiento(c.env, { ...datos, business_id: negocio.id, debtor_id, source: origen ?? 'MOSTRADOR' });
   if (!r.ok) return c.json(r.error === 'no_encontrado' ? { error: r.error } : { ...r, ok: undefined }, r.error === 'no_encontrado' ? 404 : 409);
-  // Una clave repetida solo confirma el mismo movimiento, aunque haya cambiado el saldo.
-  if (r.movimiento.debtor_id !== debtor_id || r.movimiento.type !== d.type || r.movimiento.amount_cop !== d.amount_cop) {
-    return c.json({ error: 'request_id_usado' }, 409);
-  }
   const deudor = await bd(c.env).select({
     current_balance_cop: debtors.current_balance_cop, oldest_unpaid_date: debtors.oldest_unpaid_date,
     promised_payment_date: debtors.promised_payment_date, credit_limit_cop: debtors.credit_limit_cop,

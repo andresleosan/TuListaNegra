@@ -14,11 +14,22 @@ export type NuevoMovimiento = Pick<Movimiento, 'business_id' | 'debtor_id' | 're
 
 export type ResultadoMovimiento =
   | { ok: true; movimiento: Movimiento; repetido: boolean }
+  | { ok: false; error: 'request_id_usado' }
   | { ok: false; error: 'no_encontrado' }
   | { ok: false; error: 'supera_saldo'; saldo: number }
   | { ok: false; error: 'supera_tope'; saldo: number; tope: number };
 
 const DESCRIPCION = { FIADO: 'Fiado', ABONO: 'Abono', AJUSTE_SUMA: 'Ajuste (suma)', AJUSTE_RESTA: 'Ajuste (resta)' } as const;
+
+// Una clave reutilizada con otros datos no debe aparentar que se guardó la operación nueva.
+function reintento(previo: Movimiento, m: NuevoMovimiento): ResultadoMovimiento {
+  if (previo.debtor_id !== m.debtor_id || previo.type !== m.type || previo.amount_cop !== m.amount_cop ||
+      previo.description !== (m.description || DESCRIPCION[m.type]) || previo.due_date !== (m.due_date ?? null) ||
+      previo.source !== m.source || previo.evidence_r2_key !== (m.evidence_r2_key ?? null)) {
+    return { ok: false, error: 'request_id_usado' };
+  }
+  return { ok: true, movimiento: previo, repetido: true };
+}
 
 /** FIADO y AJUSTE_SUMA aumentan la deuda; ABONO y AJUSTE_RESTA la reducen. */
 export const signo = (tipo: Movimiento['type']) => (tipo === 'FIADO' || tipo === 'AJUSTE_SUMA' ? 1 : -1);
@@ -85,13 +96,13 @@ export async function registrarMovimiento(env: Env, m: NuevoMovimiento, ahora = 
     if (!(e instanceof Error && e.message.includes('movimiento repetido'))) throw e;
     const previo = await existente();
     if (!previo) throw e;
-    return { ok: true, movimiento: previo, repetido: true };
+    return reintento(previo, m);
   }
 
   // Al reintentar un abono que saldó la cuenta o un fiado que alcanzó el tope, el SELECT ya no
   // produce filas y no se ejecuta el disparador. Antes de explicar un rechazo, buscar su recibo.
   const registrado = await existente();
-  if (registrado) return { ok: true, movimiento: registrado, repetido: insertadas !== 1 };
+  if (registrado) return insertadas === 1 ? { ok: true, movimiento: registrado, repetido: false } : reintento(registrado, m);
 
   // No entró: se averigua por qué para explicárselo al tendero. Nada quedó escrito.
   const deudor = await db.prepare('SELECT current_balance_cop AS saldo, credit_limit_cop AS tope FROM debtors WHERE id = ? AND business_id = ?')

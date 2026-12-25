@@ -94,16 +94,23 @@ describe('idempotencia', () => {
     expect(await descuadrados()).toEqual([]);
   });
 
-  test('un identificador repetido con otro monto o tipo no confirma la operación equivocada', async () => {
+  test.each([
+    { amount_cop: 4_000 },
+    { type: 'ABONO' },
+    { description: 'Mercado del sábado' },
+    { due_date: 1_850_000_000_000 },
+    { origen: 'SARIN_TEXT' },
+  ])('reutilizar la clave con datos distintos no confirma la operación equivocada (%j)', async (cambio) => {
     await sembrarNegocio();
     const d = await deudorNuevo();
     const datos = { type: 'FIADO', amount_cop: 5_000, request_id: rid() };
     await mover(d.id, datos);
-    for (const cambio of [{ amount_cop: 4_000 }, { type: 'ABONO' }]) {
-      const res = await mover(d.id, { ...datos, ...cambio });
-      expect(res.status).toBe(409);
-      expect(await res.json()).toEqual({ error: 'request_id_usado' });
-    }
+    const res = await mover(d.id, { ...datos, ...cambio });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'request_id_usado' });
+    const igual = await mover(d.id, { ...datos, description: '  ', due_date: null, origen: 'MOSTRADOR' });
+    expect(igual.status).toBe(200);
+    expect(await igual.json()).toMatchObject({ repetido: true, movimiento: { description: 'Fiado', due_date: null } });
     expect((await ficha(d.id)).current_balance_cop).toBe(5_000);
     expect(await descuadrados()).toEqual([]);
   });
