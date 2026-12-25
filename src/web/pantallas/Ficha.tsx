@@ -296,6 +296,7 @@ export function Ficha({ negocio, id }: { negocio: Negocio; id: string }) {
   const [confirmarArchivo, setConfirmarArchivo] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [falloAccion, setFalloAccion] = useState<string | null>(null);
+  const [telefonoCambio, setTelefonoCambio] = useState(false);
   const [revisado, setRevisado] = useState<AbonoRevisado | null>(null);
   const escribir = negocio.permisos.escribir;
 
@@ -315,6 +316,7 @@ export function Ficha({ negocio, id }: { negocio: Negocio; id: string }) {
   }
 
   function actualizado(d: Deudor) {
+    setTelefonoCambio(false);
     setDeudor(d);
     void refrescarCartera().catch(() => {}); // la copia local del mostrador
   }
@@ -323,9 +325,11 @@ export function Ficha({ negocio, id }: { negocio: Negocio; id: string }) {
     setEnviando(true);
     setFalloAccion(null);
     try {
-      actualizado(await api<Deudor>(`/deudores/${id}`, { metodo: 'PATCH', cuerpo }));
+      const datos = cuerpo.wa_consentimiento ? { ...cuerpo, wa_numero_visto: deudor?.whatsapp_phone } : cuerpo;
+      actualizado(await api<Deudor>(`/deudores/${id}`, { metodo: 'PATCH', cuerpo: datos }));
       setConfirmarArchivo(false);
     } catch (e) {
+      if (e instanceof ErrorApi && e.error === 'telefono_desactualizado') return setTelefonoCambio(true);
       setFalloAccion(e instanceof ErrorApi && e.status === 0 ? 'No hay conexión. Revisa tu internet y vuelve a intentar.' : 'No pudimos guardar el cambio. Vuelve a intentar en un momento.');
     } finally {
       setEnviando(false);
@@ -555,9 +559,16 @@ export function Ficha({ negocio, id }: { negocio: Negocio; id: string }) {
                 </>
               ) : !deudor.whatsapp_phone ? (
                 <p>El número es opcional. {escribir && 'Añade primero su WhatsApp en «Editar datos» para registrar el permiso de cobro.'}</p>
+              ) : telefonoCambio ? (
+                <>
+                  <Aviso tono="error" titulo="No se registró el permiso">
+                    <p>El número cambió. Recarga la ficha y verifica el WhatsApp con el cliente antes de continuar.</p>
+                  </Aviso>
+                  <Boton variante="secundaria" onClick={() => location.reload()}>Recargar ficha</Boton>
+                </>
               ) : (
                 <>
-                  <p id="ficha-aviso-permiso">WhatsApp es opcional. Registra el permiso solo si el cliente aceptó recibir cobros en ese número. Conserva la prueba de su autorización.</p>
+                  <p id="ficha-aviso-permiso">WhatsApp es opcional. Registra el permiso solo si el cliente aceptó recibir cobros en el <code>{telefonoLocal(deudor.whatsapp_phone)}</code>. Conserva la prueba de su autorización.</p>
                   {escribir && (
                     <Boton variante="secundaria" aria-describedby="ficha-aviso-permiso" disabled={enviando} onClick={() => cambiar({ wa_consentimiento: true })}>
                       Registrar que autorizó

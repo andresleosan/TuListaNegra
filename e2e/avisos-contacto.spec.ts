@@ -30,6 +30,13 @@ test('avisos al registrar datos y antes de compartir cobros o recibos', async ({
   await page.getByRole('button', { name: 'Guardar datos' }).click();
 
   await expect(page.getByRole('button', { name: 'Registrar que autorizó' })).toHaveAccessibleDescription(/Conserva la prueba/);
+  // Otra pestaña cambia el número. El permiso solo puede aplicarse después de ver la ficha actual.
+  const otro = `+57311${SUFIJO}`;
+  await apiComo(page, uid, `/deudores/${d.id}`, { metodo: 'PATCH', cuerpo: { whatsapp_phone: otro } });
+  await page.getByRole('button', { name: 'Registrar que autorizó' }).click();
+  await expect(page.getByText(/El número cambió/)).toBeVisible();
+  expect(await apiComo(page, uid, `/deudores/${d.id}`)).toMatchObject({ whatsapp_phone: otro, wa_consent_at: null });
+  await page.getByRole('button', { name: 'Recargar ficha' }).click();
   await page.getByRole('button', { name: 'Registrar que autorizó' }).click();
   await expect(page.getByRole('button', { name: 'Quitar autorización' })).toHaveAccessibleDescription(/SALIR/);
   await page.getByRole('button', { name: 'Cobrar a Cliente de prueba' }).click();

@@ -195,10 +195,26 @@ describe('aislamiento y permisos', () => {
     expect((await editar(d.id, { wa_consentimiento: false })).status).toBe(200);
     const telefono = '+573001234567';
     await editar(d.id, { whatsapp_phone: telefono });
-    expect((await json(editar(d.id, { wa_consentimiento: true }))).wa_consent_at).toBeTypeOf('number');
+    expect((await json(editar(d.id, { wa_consentimiento: true, wa_numero_visto: telefono }))).wa_consent_at).toBeTypeOf('number');
     expect((await editar(d.id, { whatsapp_phone: null, wa_consentimiento: true })).status).toBe(400);
     expect((await json(api(`/api/deudores/${d.id}`))).whatsapp_phone).toBe(telefono);
     expect((await json(editar(d.id, { whatsapp_phone: null }))).wa_consent_at).toBeNull();
+  });
+
+  test('una pestaña anterior no puede autorizar el teléfono de otra ni sobrescribirlo', async () => {
+    await sembrarNegocio();
+    const anterior = '+573001111111';
+    const nuevo = '+573002222222';
+    const d = await json(crear({ full_name: 'Cliente', whatsapp_phone: anterior }));
+    await editar(d.id, { whatsapp_phone: nuevo });
+    for (const visto of [anterior, undefined]) {
+      const r = await editar(d.id, { wa_consentimiento: true, wa_numero_visto: visto });
+      expect(r.status).toBe(409);
+      expect(await r.json()).toEqual({ error: 'telefono_desactualizado' });
+    }
+    expect(await json(api(`/api/deudores/${d.id}`))).toMatchObject({ whatsapp_phone: nuevo, wa_consent_at: null });
+    expect((await editar(d.id, { wa_numero_visto: nuevo })).status).toBe(400);
+    expect((await json(editar(d.id, { wa_consentimiento: true, wa_numero_visto: nuevo }))).wa_consent_at).toBeTypeOf('number');
   });
 
   test('un negocio no ve, ni edita, ni lista los deudores de otro', async () => {

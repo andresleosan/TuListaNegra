@@ -18,6 +18,7 @@ type Fila = typeof debtors.$inferSelect;
 
 const texto = (max: number) => z.string().trim().min(1).max(max);
 const opcional = <T extends z.ZodType>(t: T) => t.nullish();
+const telefono = z.string().regex(/^\+[1-9]\d{7,14}$/);
 
 const Datos = z.object({
   full_name: texto(80), // nombre o apodo: lo único obligatorio
@@ -26,7 +27,7 @@ const Datos = z.object({
   // Sin puntos ni espacios: «1.032.456.789» y «1032456789» son el mismo documento.
   doc_number: opcional(z.string().transform((v) => v.replace(/[\s.\-]/g, '').toUpperCase()).pipe(z.string().regex(/^[0-9A-Z]{4,15}$/))),
   // La app normaliza con src/shared/telefono.ts; aquí solo entra E.164.
-  whatsapp_phone: opcional(z.string().regex(/^\+[1-9]\d{7,14}$/)),
+  whatsapp_phone: opcional(telefono),
   credit_limit_cop: opcional(z.number().int().min(0).max(MONTO_MAXIMO_COP)),
   promised_payment_date: opcional(z.number().int().positive()),
   /** true registra el consentimiento para escribirle por WhatsApp; false lo retira. */
@@ -34,6 +35,8 @@ const Datos = z.object({
 });
 
 const Cambios = Datos.partial().extend({
+  // Al declarar el permiso sobre un número ya guardado, solo se usa como precondición.
+  wa_numero_visto: telefono.optional(),
   /** La baja solo se registra: la tienda no puede deshacer que alguien pidió no ser contactado. */
   wa_baja: z.literal(true).optional(),
   lista_negra: z.boolean().optional(),
@@ -109,17 +112,20 @@ deudores.get('/:id', async (c) => {
 
 deudores.patch('/:id', async (c) => {
   // Un cambio sin ningún campo editable (o solo con campos que no se editan por aquí, como el saldo) es un error del cliente.
-  const d = await cuerpo(c, Cambios.refine((x) => Object.keys(x).length > 0, { message: 'Nada que cambiar' }));
+  const d = await cuerpo(c, Cambios.refine((x) => Object.keys(x).some((k) => k !== 'wa_numero_visto'), { message: 'Nada que cambiar' }));
   const ahora = Date.now();
   const suyo = and(eq(debtors.id, c.req.param('id')), eq(debtors.business_id, c.var.negocio.id));
   const actual = await bd(c.env).select().from(debtors).where(suyo).get();
   if (!actual) return c.json({ error: 'no_encontrado' }, 404);
 
-  const { wa_consentimiento, wa_baja, lista_negra, archivado, ...campos } = d;
+  const { wa_consentimiento, wa_numero_visto, wa_baja, lista_negra, archivado, ...campos } = d;
   const cambios: Partial<Fila> = { ...campos };
   if ('doc_number' in d) cambios.doc_last4 = d.doc_number ? d.doc_number.slice(-4) : null;
   if ('doc_number' in d && !d.doc_number) cambios.doc_type = null;
   const final = { ...actual, ...cambios };
+  if (wa_consentimiento && !('whatsapp_phone' in d) && wa_numero_visto !== (actual.whatsapp_phone ?? undefined)) {
+    return c.json({ error: 'telefono_desactualizado' }, 409);
+  }
   if (wa_consentimiento && !final.whatsapp_phone) {
     return c.json({ error: 'datos_invalidos', campos: ['whatsapp_phone'] }, 400);
   }
@@ -139,8 +145,12 @@ deudores.patch('/:id', async (c) => {
   if (archivado !== undefined) cambios.archived_at = archivado ? (actual.archived_at ?? ahora) : null;
 
   try {
-    const [fila] = await bd(c.env).update(debtors).set(cambios).where(suyo).returning();
-    return c.json(detalle(fila!, c.var.negocio.default_alert_days));
+    // Si otra pestaña cambió el teléfono entre la lectura y la escritura, no heredar su permiso.
+    const mismoNumero = actual.whatsapp_phone === null ? isNull(debtors.whatsapp_phone) : eq(debtors.whatsapp_phone, actual.whatsapp_phone);
+    const donde = wa_consentimiento || 'whatsapp_phone' in d ? and(suyo, mismoNumero) : suyo;
+    const [fila] = await bd(c.env).update(debtors).set(cambios).where(donde).returning();
+    if (!fila) return c.json({ error: 'telefono_desactualizado' }, 409);
+    return c.json(detalle(fila, c.var.negocio.default_alert_days));
   } catch (e) {
     if (esUnico(e, 'doc_number')) return c.json({ error: 'documento_duplicado' }, 409);
     throw e;
