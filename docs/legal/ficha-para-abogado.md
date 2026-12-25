@@ -1,6 +1,6 @@
 # Ficha técnica para el abogado · TuListaNegra
 
-Ficha del 2026-11-14 con actualización de proveedores de IA al 2026-12-24 para redactar los **términos** y la **política de tratamiento de datos** (LEG-01) y
+Ficha del 2026-11-14 actualizada el 2026-12-25 para redactar los **términos** y la **política de tratamiento de datos** (LEG-01) y
 decidir el **semáforo** (SEM-01). No es un texto legal: dice qué hace la app, no qué debe decir el contrato.
 Las preguntas abiertas están al final.
 
@@ -10,7 +10,15 @@ Las preguntas abiertas están al final.
 - **La tienda (tendero)** es la que se registra. Es la responsable de los datos de sus deudores; TuListaNegra los trata
   por encargo de ella (producto.md, «Datos personales»).
 - **El deudor** es una persona natural que le debe a la tienda. No tiene cuenta. Solo interactúa por WhatsApp, cuando
-  ese canal se encienda.
+  ese canal se encienda. Durante el piloto la tienda puede usar su propio WhatsApp para contactarlo.
+
+## Qué ve y qué acepta la tienda durante el piloto
+
+- Antes del ingreso se explica el uso de Firebase. En el alta se enlazan los [términos del piloto](https://tulistanegra.pages.dev/terminos?v=piloto-2026-12-25.1) y el [aviso de privacidad](https://tulistanegra.pages.dev/privacidad?v=piloto-2026-12-25.1). Los textos definitivos siguen en revisión.
+- La tienda marca una casilla inicialmente vacía para aceptar los términos del piloto. La cuenta autenticada queda asociada a la tienda, la hora del servidor y las dos versiones ofrecidas. Se registra la versión del aviso mostrado, sin presumir su lectura ni una autorización independiente para tratar los datos de terceros.
+- En **Ajustes → Documentos del registro** se consultan la fecha y los enlaces históricos. De las altas anteriores al cambio se conserva la fecha, sin asignarles una versión posterior.
+- Se informa del uso de datos en la ficha de clientes y antes de compartir cobros o recibos, enviar texto o fotos a DeepSeek o subir una captura de pago. El permiso de WhatsApp de cada cliente se registra aparte.
+- Para la versión definitiva, confirmar el responsable y su canal de atención, los textos y la fecha de vigencia, el mecanismo de aceptación de la política y de las autorizaciones necesarias, y si las tiendas del piloto deben volver a aceptar. Mantener la constancia original en cualquier caso.
 
 ## Qué datos se guardan
 
@@ -35,13 +43,15 @@ Las preguntas abiertas están al final.
 | DeepSeek (visión, según el código actual) | Imágenes completas de cuadernos y capturas de pago de pases. Pueden incluir nombres, montos, datos bancarios y otros datos visibles. El filtro de números de las frases no se aplica a las imágenes. | Fuera de Colombia, por confirmar con el proveedor |
 | Meta / WhatsApp Cloud API (apagado hoy) | Teléfono del deudor o del dueño y el texto de cada mensaje | Meta |
 
-## Qué se le escribe a un deudor (todo apagado hasta que el dueño lo encienda)
+## Contacto con el cliente
+
+La tienda puede abrir un enlace a WhatsApp. El número y el texto del cobro pueden llegar al proveedor al abrirlo, antes de que la tienda decida enviar el mensaje. El envío automatizado por el bot permanece apagado.
 
 - Solo si la tienda tiene registrado el consentimiento del deudor. Ese consentimiento lo **declara la tienda**: la app no
   lo comprueba con el deudor.
 - Solo en el horario de cobro y nunca en domingo ni en festivo colombiano (reglas.md, COB-01).
 - Con un límite de frecuencia por deudor.
-- El deudor se da de baja escribiendo «SALIR». Desde ese momento no recibe más mensajes de esa tienda.
+- En el WhatsApp de la tienda, la tienda debe atender «SALIR» o cualquier retiro de permiso manualmente, conservar la solicitud y quitar la autorización en la ficha. El bot tiene su propio mecanismo de baja cuando se habilite.
 - Los pagos que manda el deudor quedan **pendientes** hasta que el dueño los aprueba. Nada de lo que llega por WhatsApp
   mueve un saldo sin que una persona lo confirme.
 

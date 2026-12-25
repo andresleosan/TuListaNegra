@@ -2,19 +2,22 @@
   "id": "LEG-01",
   "fase": "F5",
   "titulo": "Páginas de términos y política de datos.",
-  "estado": "pendiente",
+  "estado": "parcial",
   "responsable": "dueño",
   "dependencies": [],
   "resources": [
     "legal"
   ],
   "criterio": "Publicadas con el texto entregado y enlazadas desde el registro.",
-  "hecho": "Las rutas /terminos y /privacidad y sus enlaces desde el alta están implementados. Las dos páginas públicas muestran un aviso provisional.",
-  "falta": "Publicar los textos aprobados y verificar su contenido en la web antes de abrir el registro.",
-  "externalBlocker": "El dueño entrega los textos legales.",
-  "nextStep": "Revisar docs/legal/ficha-para-abogado.md con el abogado y entregar las dos versiones finales.",
+  "hecho": "Avisos antes del ingreso, en la ficha y al usar IA, fotos, cobros y recibos. El alta exige aceptar los términos del piloto y registra en la tienda la hora del servidor, la edición aceptada y la del aviso de privacidad mostrado. Ajustes permite consultar esa constancia y las ediciones históricas. No se asignan versiones a las altas anteriores.",
+  "falta": "Integrar los documentos definitivos aprobados, su vigencia y el mecanismo de aceptación de la política y las autorizaciones que correspondan. Resolver con el abogado si las tiendas anteriores deben volver a aceptar. Verificar los textos publicados antes de abrir el registro.",
+  "externalBlocker": "El dueño entrega las versiones aprobadas, vigencia, responsable, canal de atención e instrucciones del abogado.",
+  "nextStep": "Tras la revisión de docs/legal/ficha-para-abogado.md, añadir las nuevas ediciones en src/web/pantallas/documentos.ts, conservar las anteriores y sus pruebas, actualizar VERSIONES_ALTA en src/shared/legal.ts y verificar la aceptación y sus enlaces históricos.",
   "evidencia": [
-    "2026-12-24 · En producción ambas páginas dicen «Texto pendiente de publicación». En local e2e/legal.spec.ts pasó a 360 y 1280 px. Los enlaces abren cada documento, se conserva el formulario y sin aceptación no se envía el alta."
+    "2026-12-24 · En producción ambas páginas decían «Texto pendiente de publicación». En local e2e/legal.spec.ts pasó a 360 y 1280 px. Los enlaces abren cada documento, se conserva el formulario y sin aceptación no se envía el alta.",
+    "2026-12-25 · Por solicitud del dueño durante la revisión jurídica se identifica el piloto como piloto-2026-12-25.1. La casilla acredita los términos del piloto. El aviso está disponible para consulta y su versión se guarda por separado. No se publican los borradores del abogado.",
+    "2026-12-25 · 12 pruebas de navegador en legal, avisos-contacto, avisos-ia y ficha a 360 y 1280 px. Alta sin marcar, 409 ante versiones obsoletas, relectura, constancia tras recargar y fecha histórica sin versión inventada. Los permisos exigen un teléfono y se rechaza el permiso si cambió en otra pestaña. Otras 4 pruebas de pwa verifican el borrado de la copia local al salir de tienda y consola. Datos ficticios y servicios locales.",
+    "2026-12-25 · 1158 pruebas en 43 archivos, typecheck, build con Firebase, check:release y empaquetado de Pages correctos. Ensayo local completo de migraciones. Tras guardar el punto de recuperación se aplicó 0006_versiones_alta.sql en D1 remoto. Verificadas las dos columnas opcionales sin valor predeterminado y cero migraciones pendientes."
   ],
-  "actualizado": "2026-12-24"
+  "actualizado": "2026-12-25"
 }
