@@ -175,7 +175,7 @@ export default function Muestra() {
           defaultValue="601 234"
           error="Debe ser un celular de Colombia: 10 dígitos que empiezan por 3. Ejemplo: 300 123 4567."
         />
-        <Casilla defaultChecked>Acepto los términos y la política de datos</Casilla>
+        <Casilla defaultChecked>Acepto los términos del piloto</Casilla>
         <Casilla error="Marca la casilla para aceptar y poder empezar.">Casilla sin marcar, con error</Casilla>
         <CampoTexto etiqueta="Cómo te pueden pagar" ayuda="Sale al final de cada cobro." defaultValue="Nequi 300 999 0000 a nombre de Rubiela" />
         <Opcion name="muestra-pase" titulo="Pase de 7 días" defaultChecked>

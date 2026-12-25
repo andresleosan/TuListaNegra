@@ -26,7 +26,7 @@ test('piloto sin verificar: puede volver al formulario sin perder los datos ni r
   await page.getByRole('button', { name: 'Volver al formulario' }).click();
   await expect(page.getByLabel('Nombre de la tienda')).toHaveValue('Tienda El Rosal');
   await expect(page.getByLabel('WhatsApp de la tienda')).toHaveValue(telefono);
-  await expect(page.getByLabel('Acepto los términos y la política de datos')).toBeChecked();
+  await expect(page.getByLabel('Acepto los términos del piloto')).toBeChecked();
   expect(altas).toBe(1);
 
   // El correo sigue sin verificar. Reintentar no debe saltarse el control del servidor.

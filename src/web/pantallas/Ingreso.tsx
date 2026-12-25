@@ -7,6 +7,7 @@ import { Campo } from '../ui/Campo';
 import { Casilla } from '../ui/Casilla';
 import { Tarjeta } from '../ui/Tarjeta';
 import { Hoja } from './Hoja';
+import { EnlacesLegales } from './EnlacesLegales';
 
 // Formulario del simulador local. Solo desarrollo: en producción la condición es `false` y no entra en el bundle.
 const IngresoSimulado = import.meta.env.DEV ? lazy(() => import('./IngresoSimulado')) : null;
@@ -16,7 +17,10 @@ export function Ingreso({ proveedor }: { proveedor: ProveedorSesion | null }) {
   return (
     <Hoja>
       <h1>El cuaderno de fiados de tu tienda</h1>
-      <p>Anota quién te debe, encuéntralo en segundos y cobra sin enredos.</p>
+      <div className="hoja__nota">
+        <p>Al entrar o crear una cuenta, Google Firebase gestiona el acceso. Usamos tu correo e identificador para reconocerte, incluso si aún no creas una tienda.</p>
+        <EnlacesLegales />
+      </div>
       {!proveedor ? (
         <Aviso titulo="El ingreso aún no está configurado">
           <p>Todavía no se puede entrar. Vuelve pronto.</p>

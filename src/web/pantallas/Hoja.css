@@ -34,6 +34,10 @@
   gap: var(--esp-4);
 }
 
+.hoja__cuerpo > section > h2 {
+  margin-bottom: var(--esp-2);
+}
+
 /* Formularios de la hoja: una columna, más aire entre campos que dentro de cada uno. */
 .hoja__formulario {
   display: grid;

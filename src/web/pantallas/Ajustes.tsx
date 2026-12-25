@@ -9,6 +9,7 @@ import { Campo } from '../ui/Campo';
 import { CampoTexto } from '../ui/CampoTexto';
 import { Opcion } from '../ui/Opcion';
 import { fechaLarga } from '../vigencia';
+import { EnlacesLegales } from './EnlacesLegales';
 import './Ajustes.css';
 
 // Una frase por tono para elegir rápido; el mensaje completo sale en la muestra de al lado.
@@ -201,7 +202,7 @@ export function Ajustes({ negocio, alGuardar }: { negocio: Negocio; alGuardar: (
   return (
     <>
       <h1>Ajustes</h1>
-      <p>Lo que pongas aquí sale en los cobros que les mandas a tus clientes.</p>
+      <p>Los medios de pago y el tono que elijas se usan en los cobros que envías a tus clientes.</p>
       {soloLectura && (
         <Aviso tono="error" titulo="Tu plan venció: puedes ver tus ajustes, pero no cambiarlos">
           <p>
@@ -290,6 +291,22 @@ export function Ajustes({ negocio, alGuardar }: { negocio: Negocio; alGuardar: (
           <p className="ajustes__mensaje">{muestra}</p>
         </aside>
         <WhatsappTienda negocio={negocio} soloLectura={soloLectura} alVerificar={alGuardar} />
+        <section className="ajustes__legal" aria-labelledby="documentos-alta">
+          <h2 id="documentos-alta">Documentos del registro</h2>
+          {negocio.aceptacion && (
+            <p>Aceptación de términos el <time dateTime={new Date(negocio.aceptacion.fecha).toISOString()}>
+              {new Date(negocio.aceptacion.fecha).toLocaleString('es-CO', { dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Bogota' })}
+            </time> (hora de Bogotá).</p>
+          )}
+          {negocio.aceptacion?.version_terminos && negocio.aceptacion.version_privacidad ? (
+            <EnlacesLegales versiones={negocio.aceptacion} />
+          ) : (
+            <>
+              <p>Sin versiones registradas en esta copia. Puedes consultar los textos actuales.</p>
+              <EnlacesLegales />
+            </>
+          )}
+        </section>
       </div>
     </>
   );

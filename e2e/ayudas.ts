@@ -5,7 +5,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 /** Único por ejecución (lo fija playwright.config.ts): la D1 local persiste y cada recorrido necesita cuentas nuevas. */
 export const SUFIJO = process.env.E2E_SUFIJO!;
-export const EVIDENCIA = 'docs/roadmap/evidencia';
+export const EVIDENCIA = process.env.E2E_EVIDENCIA ?? 'docs/roadmap/evidencia';
 
 /** Entra por el formulario del simulador. No espera ninguna pantalla concreta después. */
 export async function entrar(pagina: Page, correo: string, uid: string) {
@@ -19,7 +19,7 @@ export async function entrar(pagina: Page, correo: string, uid: string) {
 export async function llenarAlta(pagina: Page, nombre: string, telefono: string) {
   await pagina.getByLabel('Nombre de la tienda').fill(nombre);
   await pagina.getByLabel('WhatsApp de la tienda').fill(telefono);
-  await pagina.getByLabel('Acepto los términos y la política de datos').check();
+  await pagina.getByLabel('Acepto los términos del piloto').check();
   await pagina.getByRole('button', { name: 'Empezar mi prueba de 3 días' }).click();
 }
 

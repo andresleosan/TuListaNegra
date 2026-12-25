@@ -38,7 +38,7 @@ test('entrar → alta → mostrador vacío con «Te quedan 3 días»; recargar; 
 
   await page.getByLabel('Nombre de la tienda').fill('Tienda La Esquina de Rubi');
   await page.getByLabel('WhatsApp de la tienda').fill(`${telefono.slice(0, 3)} ${telefono.slice(3, 6)} ${telefono.slice(6)}`);
-  await page.getByLabel('Acepto los términos y la política de datos').check();
+  await page.getByLabel('Acepto los términos del piloto').check();
   await expect(page.getByRole('alert')).toHaveCount(0);
   if (movil) await captura(page, 'alta-360');
   await page.getByRole('button', { name: 'Empezar mi prueba de 3 días' }).click();

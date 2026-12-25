@@ -1,5 +1,6 @@
 // SUP-01..04: consola del superadministrador contra el simulador local de identidad.
 import { crc32, deflateSync } from 'node:zlib';
+import { VERSIONES_ALTA } from '../src/shared/legal';
 import { expect, type Page, test } from '@playwright/test';
 import { captura, entrar, sinDesborde, SUFIJO, tiendaNueva, tokenComo, uidDe, whatsappEntrante } from './ayudas';
 
@@ -192,7 +193,7 @@ test('consola: bandeja de pagos, negocios e indicadores; un tendero no entra', a
   // El administrador crea su tienda y verifica su número con el flujo real de WAP-02: el código llega FIRMADO al webhook.
   const uidAdmin = `e2e_${SUFIJO}_admin${ancho}`;
   const telAdmin = `+57${ancho === 360 ? 340 : 341}${SUFIJO}`;
-  await comoAdmin(page, uidAdmin, '/negocio', 'POST', { name: `Tienda Admin ${ancho}`, whatsapp_phone: telAdmin, acepta_terminos: true });
+  await comoAdmin(page, uidAdmin, '/negocio', 'POST', { name: `Tienda Admin ${ancho}`, whatsapp_phone: telAdmin, acepta_terminos: true, ...VERSIONES_ALTA });
   const { codigo } = await comoAdmin<{ codigo: string }>(page, uidAdmin, '/negocio/whatsapp/codigo', 'POST', {});
   await whatsappEntrante(page, telAdmin, codigo);
   await expect.poll(async () => (await comoAdmin(page, uidAdmin, '/negocio')).whatsapp_verificado_en).not.toBeNull();

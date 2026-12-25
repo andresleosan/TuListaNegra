@@ -1,17 +1,31 @@
 import { Enlace } from '../ruta';
 import { Aviso } from '../ui/Aviso';
 import { Hoja } from './Hoja';
+import { documento, type RutaLegal } from './documentos';
 
-const TITULOS = { '/terminos': 'Términos y condiciones', '/privacidad': 'Política de tratamiento de datos' };
-
-/** Página provisional: los textos legales los entrega el dueño (LEG-01). */
-export function Legal({ ruta }: { ruta: keyof typeof TITULOS }) {
+export function Legal({ ruta }: { ruta: RutaLegal }) {
+  const texto = documento(ruta, new URLSearchParams(location.search).get('v'));
+  if (!texto) {
+    return (
+      <Hoja>
+        <h1>Versión no disponible</h1>
+        <p>No encontramos esa edición. El texto actual puede ser diferente.</p>
+        <a href={ruta}>Consultar la versión actual</a>
+      </Hoja>
+    );
+  }
   return (
     <Hoja>
-      <h1>{TITULOS[ruta]}</h1>
-      <Aviso titulo="Texto pendiente de publicación">
-        <p>Lo publicaremos en esta página antes de abrir el registro al público.</p>
+      <h1>{texto.titulo}</h1>
+      <Aviso titulo={`Versión ${texto.version}`}>
+        <p>{texto.nota}</p>
       </Aviso>
+      {texto.secciones.map(([titulo, detalle]) => (
+        <section key={titulo}>
+          <h2>{titulo}</h2>
+          <p>{detalle}</p>
+        </section>
+      ))}
       <p>
         <Enlace a="/">Ir al inicio</Enlace>
       </p>

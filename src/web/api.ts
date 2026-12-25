@@ -23,6 +23,8 @@ export class ErrorApi extends Error {
 /** `GET /api/negocio` y la respuesta del alta. */
 export type Negocio = {
   id: string;
+  /** Puede faltar en una copia local anterior. La fecha no acredita versiones que nunca se registraron. */
+  aceptacion?: { fecha: number; version_terminos: string | null; version_privacidad: string | null };
   name: string;
   estado: Exclude<EstadoNegocio, 'SUSPENDED_BY_ADMIN'>;
   permisos: Permisos;

@@ -1,0 +1,28 @@
+.enlaces-legales {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--esp-4);
+  font-size: var(--texto-s);
+}
+
+.enlaces-legales a {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: var(--toque);
+  padding: var(--esp-1) 0;
+  text-decoration: none;
+}
+
+.enlaces-legales span {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.enlaces-legales code {
+  margin-top: var(--esp-1);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}

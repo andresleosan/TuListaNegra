@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react';
+import { VERSIONES_ALTA } from '../../shared/legal';
 import { errorTelefono, normalizarTelefono } from '../../shared/telefono';
 import { api, ErrorApi, type Negocio } from '../api';
 import { Enlace } from '../ruta';
@@ -9,6 +10,7 @@ import { CampoTelefono } from '../ui/CampoTelefono';
 import { Casilla } from '../ui/Casilla';
 import { Progreso } from '../ui/Progreso';
 import { Hoja } from './Hoja';
+import { EnlacesLegales } from './EnlacesLegales';
 
 type Datos = { name: string; pais: string; whatsapp_phone: string; acepta_terminos: boolean };
 type CampoAlta = Exclude<keyof Datos, 'pais'>;
@@ -69,7 +71,7 @@ export function Alta({ correo, alCrear, alRecargar, alSalir, esSuperadmin = fals
     setFallo(null);
     setEnviando(true);
     try {
-      alCrear(await api<Negocio>('/negocio', { metodo: 'POST', cuerpo: datos }));
+      alCrear(await api<Negocio>('/negocio', { metodo: 'POST', cuerpo: { ...datos, ...VERSIONES_ALTA } }));
     } catch (error) {
       const fallo = error instanceof ErrorApi ? error : new ErrorApi(0, 'error_desconocido');
       setEnviando(false);
@@ -81,6 +83,17 @@ export function Alta({ correo, alCrear, alRecargar, alSalir, esSuperadmin = fals
     }
   }
 
+  if (fallo?.error === 'version_legal_desactualizada') {
+    return (
+      <Hoja alSalir={alSalir}>
+        <h1>Los documentos cambiaron</h1>
+        <Aviso tono="error" titulo="No se creó tu tienda">
+          <p>Recarga la página y revisa las versiones actuales antes de aceptar. Tendrás que volver a escribir los datos de la tienda.</p>
+        </Aviso>
+        <Boton onClick={() => location.reload()}>Recargar y revisar</Boton>
+      </Hoja>
+    );
+  }
   if (fallo?.error === 'registro_cerrado') {
     return (
       <Hoja alSalir={alSalir}>
@@ -116,7 +129,7 @@ export function Alta({ correo, alCrear, alRecargar, alSalir, esSuperadmin = fals
         </p>
       )}
       <h1>Crea tu tienda</h1>
-      <p>Dos datos y empiezas a anotar fiados. No pedimos tarjeta.</p>
+      <p>Usamos el nombre y el WhatsApp para identificar tu tienda y evitar registros duplicados. No pedimos tarjeta.</p>
       <form className="hoja__formulario" onSubmit={enviar} noValidate>
         <Campo
           id="alta-name"
@@ -134,7 +147,7 @@ export function Alta({ correo, alCrear, alRecargar, alSalir, esSuperadmin = fals
         <CampoTelefono
           id="alta-whatsapp_phone"
           etiqueta="WhatsApp de la tienda"
-          ayuda="El celular donde atiendes a tus clientes."
+          ayuda="El celular donde atiendes a tus clientes. Registrarlo no activa el bot."
           pais={datos.pais}
           alCambiarPais={cambiarPais}
           enterKeyHint="done"
@@ -143,16 +156,13 @@ export function Alta({ correo, alCrear, alRecargar, alSalir, esSuperadmin = fals
           onBlur={(e) => revisar('whatsapp_phone', e.target.value)}
           error={errores.whatsapp_phone}
         />
-        <Casilla id="alta-acepta_terminos" checked={datos.acepta_terminos} onChange={(e) => cambiar('acepta_terminos', e.target.checked)} error={errores.acepta_terminos}>
-          Acepto los{' '}
-          <a href="/terminos" target="_blank" rel="noopener">
-            términos
-          </a>{' '}
-          y la{' '}
-          <a href="/privacidad" target="_blank" rel="noopener">
-            política de datos
-          </a>
-        </Casilla>
+        <div>
+          <EnlacesLegales versiones={VERSIONES_ALTA} />
+          <Casilla id="alta-acepta_terminos" checked={datos.acepta_terminos} disabled={enviando} onChange={(e) => cambiar('acepta_terminos', e.target.checked)} error={errores.acepta_terminos}>
+            Acepto los términos del piloto
+          </Casilla>
+          <p className="hoja__nota">Guardaremos la fecha de aceptación y las versiones mostradas. Cada cliente decide si te permite cobrarle por WhatsApp.</p>
+        </div>
         {fallo && (
           <Aviso tono="error" titulo={fallo.status === 429 ? 'Demasiados intentos seguidos' : fallo.status === 0 ? 'No hay conexión' : 'No pudimos crear tu tienda'}>
             <p>

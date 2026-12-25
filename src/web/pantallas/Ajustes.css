@@ -34,6 +34,14 @@
   font-size: var(--texto-s);
 }
 
+.ajustes__legal {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--esp-2);
+  padding-top: var(--esp-4);
+  border-top: var(--borde-grueso);
+}
+
 /* Recibo del mensaje: blanco, borde fino, sombra dura y monoespaciada, como la tirilla. */
 .ajustes__muestra {
   display: grid;
