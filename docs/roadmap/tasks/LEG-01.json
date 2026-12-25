@@ -9,10 +9,12 @@
     "legal"
   ],
   "criterio": "Publicadas con el texto entregado y enlazadas desde el registro.",
-  "hecho": "",
-  "falta": "",
+  "hecho": "Las rutas /terminos y /privacidad y sus enlaces desde el alta están implementados. Las dos páginas públicas muestran un aviso provisional.",
+  "falta": "Publicar los textos aprobados y verificar su contenido en la web antes de abrir el registro.",
   "externalBlocker": "El dueño entrega los textos legales.",
-  "nextStep": "",
-  "evidencia": [],
-  "actualizado": "2026-11-14"
+  "nextStep": "Revisar docs/legal/ficha-para-abogado.md con el abogado y entregar las dos versiones finales.",
+  "evidencia": [
+    "2026-12-24 · En producción ambas páginas dicen «Texto pendiente de publicación». En local e2e/legal.spec.ts pasó a 360 y 1280 px. Los enlaces abren cada documento, se conserva el formulario y sin aceptación no se envía el alta."
+  ],
+  "actualizado": "2026-12-24"
 }

@@ -1,6 +1,6 @@
 # Ficha técnica para el abogado · TuListaNegra
 
-Hechos sacados del código al 2026-11-14 para redactar los **términos** y la **política de tratamiento de datos** (LEG-01) y
+Ficha del 2026-11-14 con actualización de proveedores de IA al 2026-12-24 para redactar los **términos** y la **política de tratamiento de datos** (LEG-01) y
 decidir el **semáforo** (SEM-01). No es un texto legal: dice qué hace la app, no qué debe decir el contrato.
 Las preguntas abiertas están al final.
 
@@ -31,8 +31,8 @@ Las preguntas abiertas están al final.
 | --- | --- | --- |
 | Cloudflare (Workers, D1, R2) | Todo lo de la tabla anterior. Las imágenes van en un bucket privado que solo se lee con sesión. | Red global de Cloudflare; la ubicación de la base se elige al crearla |
 | Google Firebase | Correo y contraseña o cuenta de Google del tendero (solo el ingreso) | Google |
-| DeepSeek (apagado hoy) | La frase que el tendero escribe o dicta («fíale 5 000 a doña Rosa»). **Incluye nombres**; se tapan los números de 7 dígitos o más (documentos, teléfonos). | Fuera de Colombia (China) |
-| Workers AI de Cloudflare (apagado hoy) | Foto del cuaderno de fiados (nombres y montos) y captura del pago de un pase | Cloudflare |
+| DeepSeek (IA habilitada en el piloto) | La frase que el tendero escribe o dicta («fíale 5 000 a doña Rosa»). **Incluye nombres**; se tapan los números de 7 dígitos o más (documentos, teléfonos). | Fuera de Colombia (China) |
+| DeepSeek (visión, según el código actual) | Imágenes completas de cuadernos y capturas de pago de pases. Pueden incluir nombres, montos, datos bancarios y otros datos visibles. El filtro de números de las frases no se aplica a las imágenes. | Fuera de Colombia, por confirmar con el proveedor |
 | Meta / WhatsApp Cloud API (apagado hoy) | Teléfono del deudor o del dueño y el texto de cada mensaje | Meta |
 
 ## Qué se le escribe a un deudor (todo apagado hasta que el dueño lo encienda)
@@ -61,7 +61,7 @@ Las preguntas abiertas están al final.
    primer mensaje?
 3. **Cobranza:** confirmar si las reglas de contacto cumplen la Ley 2300 de 2023 (horario, días y frecuencia). También
    si el texto de las plantillas en `src/worker/whatsapp/plantillas.json` sirve tal como está.
-4. **DeepSeek:** ¿se puede enviar a un proveedor fuera del país la frase con el nombre del deudor? ¿Qué hay que avisar
+4. **DeepSeek:** ¿se puede enviar a un proveedor fuera del país frases con nombres, fotos de cuadernos y capturas de pagos? ¿Qué hay que avisar
    o pedir para hacerlo?
 5. **Plazos:** ¿cuánto tiempo se guardan los movimientos, los mensajes, las capturas de pago y los datos de una tienda
    que cancela?
