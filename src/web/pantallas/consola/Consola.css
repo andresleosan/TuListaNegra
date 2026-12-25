@@ -292,6 +292,23 @@
   align-content: start;
   gap: var(--esp-2);
   height: 100%;
+  overflow-wrap: anywhere;
+}
+
+.consola__json {
+  width: 100%;
+  min-width: 0;
+  padding: var(--esp-2);
+  border: var(--borde-fino);
+  border-radius: var(--radio);
+  font: var(--texto-s) var(--fuente-mono);
+  color: var(--tinta);
+  background: var(--crema);
+  resize: vertical;
+}
+
+.consola__bloque > .tarjeta > .boton {
+  justify-self: start;
 }
 
 .consola__grande {

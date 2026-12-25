@@ -4,9 +4,9 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../auth';
 import { ipDe, limitar } from '../limite';
 import { guardarEventos } from '../whatsapp/bandeja';
-import { gatewayPara } from '../whatsapp';
+import { gatewayPara, tokenDeAltaMeta } from '../whatsapp';
 import { enrutarEntrantes } from '../whatsapp/enrutar';
-import { MAX_WEBHOOK_BYTES } from '../whatsapp/meta';
+import { MAX_WEBHOOK_BYTES, verificarReto } from '../whatsapp/meta';
 import { procesarEntrantes } from '../whatsapp/procesar';
 import { ErrorWebhook } from '../whatsapp/tipos';
 
@@ -37,13 +37,17 @@ async function leerConTope(peticion: Request, tope: number): Promise<ArrayBuffer
   return todo.buffer;
 }
 
-// Reto de alta (solo variante A, pero no estorba): 200 con `hub.challenge` tal cual, o 403.
+// Meta puede verificar la URL antes de activar el bot. El reto no recibe mensajes ni necesita acceso a Graph.
 whatsapp.get('/webhook', (c) => {
+  c.header('Cache-Control', 'no-store');
   let reto: string | null = null;
   try {
-    reto = gatewayPara(c.env).verifyChallenge(new URL(c.req.url));
+    const url = new URL(c.req.url);
+    reto = c.env.WHATSAPP_SEND_READY === '1' || c.env.TEST_WHATSAPP_SIMULADO === '1'
+      ? gatewayPara(c.env).verifyChallenge(url)
+      : verificarReto(url, tokenDeAltaMeta(c.env));
   } catch {
-    // Sin configuración (o con secretos de desarrollo) el gateway falla cerrado: el reto se niega igual que un token malo.
+    // Con el bot encendido sigue siendo obligatoria la configuración completa del gateway real.
   }
   return reto === null ? c.text('', 403) : c.text(reto, 200);
 });

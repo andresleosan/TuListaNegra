@@ -6,6 +6,7 @@ import { Boton } from '../../ui/Boton';
 import { Monto } from '../../ui/Monto';
 import { Tarjeta } from '../../ui/Tarjeta';
 import { Confirmacion, fecha, mensajeDeError } from './comun';
+import { CuentaDeRecaudo, type Recaudo } from './CuentaDeRecaudo';
 
 /** Una fila de `GET /api/superadmin/pagos`. */
 type Pago = {
@@ -23,7 +24,8 @@ type Pago = {
   referencia_repetida: boolean;
 };
 
-type Carga = { tipo: 'cargando' } | { tipo: 'error'; mensaje: string } | { tipo: 'lista'; pagos: Pago[] };
+type Bandeja = { pagos: Pago[]; recaudo: Recaudo };
+type Carga = { tipo: 'cargando' } | { tipo: 'error'; mensaje: string } | ({ tipo: 'lista' } & Bandeja);
 type Abierto = { id: string; accion: 'aprobar' | 'rechazar' } | null;
 
 export function Pagos() {
@@ -34,8 +36,8 @@ export function Pagos() {
   const cargar = useCallback(() => {
     let vigente = true;
     setCarga({ tipo: 'cargando' });
-    api<{ pagos: Pago[] }>('/superadmin/pagos').then(
-      ({ pagos }) => vigente && setCarga({ tipo: 'lista', pagos }),
+    api<Bandeja>('/superadmin/pagos').then(
+      ({ pagos, recaudo }) => vigente && setCarga({ tipo: 'lista', pagos, recaudo }),
       (e: unknown) => vigente && setCarga({ tipo: 'error', mensaje: mensajeDeError(e) }),
     );
     return () => {
@@ -45,7 +47,7 @@ export function Pagos() {
   useEffect(cargar, [cargar]);
 
   const quitar = (id: string, mensaje: string) => {
-    setCarga((c) => (c.tipo === 'lista' ? { tipo: 'lista', pagos: c.pagos.filter((p) => p.id !== id) } : c));
+    setCarga((c) => (c.tipo === 'lista' ? { ...c, pagos: c.pagos.filter((p) => p.id !== id) } : c));
     setAbierto(null);
     setHecho(mensaje);
   };
@@ -96,10 +98,11 @@ export function Pagos() {
           <Boton onClick={cargar}>Volver a intentar</Boton>
         </>
       )}
+      {carga.tipo === 'lista' && carga.recaudo && <CuentaDeRecaudo estado={carga.recaudo} />}
       {carga.tipo === 'lista' && carga.pagos.length === 0 && (
         <Tarjeta crema>
           <p className="consola__vacio-titulo">La bandeja está al día</p>
-          <p>No hay capturas de pago esperando revisión. Cuando una tienda suba la suya, aparece aquí.</p>
+          <p>No hay capturas de pago esperando revisión.</p>
         </Tarjeta>
       )}
       {carga.tipo === 'lista' && carga.pagos.length > 0 && (

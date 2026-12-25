@@ -22,6 +22,18 @@ async function subirCaptura(uid: string) {
 }
 
 describe('bandeja de pagos', () => {
+  test('explica si se puede recibir un pago sin publicar los datos de recaudo en la bandeja', async () => {
+    const datos = { banco: 'Banco del piloto', tipo: 'Ahorros', titular: 'Cuenta de ensayo', numero: '0000012345' };
+    for (const [valor, esperado] of [
+      [undefined, 'sin_configurar'], ['  ', 'sin_configurar'], ['[]', 'sin_configurar'],
+      ['{', 'revisar'], [JSON.stringify([{ ...datos, numero: '' }]), 'revisar'],
+      [JSON.stringify([datos]), 'configurado'],
+    ] as const) {
+      const respuesta = await api('/api/superadmin/pagos', ADMIN, {}, { ...entorno, PAYMENT_ACCOUNTS_JSON: valor });
+      expect(await json(respuesta)).toEqual({ pagos: [], recaudo: esperado });
+    }
+  });
+
   test('lista los pendientes con el negocio, el monto esperado y la clave de la captura', async () => {
     await sembrarNegocio('uid_1', { ...EN_ESTADO.EXPIRED_READONLY(), name: 'La Esquina de Rubi' });
     const id = await subirCaptura('uid_1');

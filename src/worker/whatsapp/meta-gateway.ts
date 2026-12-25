@@ -41,17 +41,29 @@ export class WhatsappSinConfigurar extends ErrorWebhook {
   }
 }
 
-export function configuracionMeta(env: Env): Configuracion {
+function revisarMeta(env: Env) {
   const problemas: string[] = [];
+  const estado = {} as Record<keyof Configuracion, boolean>;
   // Recortados: un salto de línea al final de un secreto pegado rompería la cabecera Authorization.
   const valores = Object.fromEntries(VARIABLES_META.map((n) => [n, env[n]?.trim() ?? ''])) as Record<(typeof VARIABLES_META)[number], string>;
   for (const nombre of VARIABLES_META) {
     const valor = valores[nombre];
+    const antes = problemas.length;
     if (!valor) problemas.push(`falta ${nombre}`);
     // MEJORAS.md (revisión de WAP-01): el gateway real rechaza los secretos de desarrollo.
     else if (valor.startsWith(PREFIJO_DEV)) problemas.push(`${nombre} es de desarrollo (${PREFIJO_DEV}…)`);
+    if (nombre === 'WHATSAPP_PHONE_NUMBER_ID' && valor && !/^\d{1,32}$/.test(valor)) problemas.push('WHATSAPP_PHONE_NUMBER_ID debe ser solo dígitos');
+    estado[nombre] = problemas.length === antes;
   }
-  if (valores.WHATSAPP_PHONE_NUMBER_ID && !/^\d{1,32}$/.test(valores.WHATSAPP_PHONE_NUMBER_ID)) problemas.push('WHATSAPP_PHONE_NUMBER_ID debe ser solo dígitos');
+  return { valores, problemas, estado };
+}
+
+/** Comprobaciones de formato y presencia sin red, sin registrar fallos ni devolver credenciales. */
+export const metaConfigurada = (env: Env) => revisarMeta(env).problemas.length === 0;
+export const estadoCredencialesMeta = (env: Env) => revisarMeta(env).estado;
+
+export function configuracionMeta(env: Env): Configuracion {
+  const { valores, problemas } = revisarMeta(env);
   if (problemas.length) {
     console.error('whatsapp_sin_configurar', problemas.join('; ')); // solo nombres de variables
     throw new WhatsappSinConfigurar(problemas);

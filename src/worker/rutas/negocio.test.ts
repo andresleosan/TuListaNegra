@@ -112,6 +112,33 @@ describe('alta correcta', () => {
     expect(fila!.created_at).toBeGreaterThan(1);
   });
 
+  test('el negocio solo publica el WhatsApp de destino con el bot activo, Meta configurada y un número válido', async () => {
+    await sembrarNegocio('uid_1');
+    const destino = '+12025550123';
+    const credenciales = {
+      WHATSAPP_PHONE_NUMBER_ID: '123456789012345', WHATSAPP_VERIFY_TOKEN: 'clave-de-alta',
+      WHATSAPP_APP_SECRET: 'secreto-de-ensayo', WHATSAPP_ACCESS_TOKEN: 'acceso-de-ensayo',
+    };
+    const consultar = async (activo: string, telefono?: string, cambios: Partial<Env> = {}) => {
+      const entorno = { ...CERRADO, ...credenciales, WHATSAPP_SEND_READY: activo, WHATSAPP_PUBLIC_PHONE: telefono, ...cambios };
+      const respuesta = await api('/api/negocio', { uid: 'uid_1', email: PILOTO }, {}, entorno);
+      expect(respuesta.status).toBe(200);
+      const datos = await respuesta.json();
+      for (const valor of Object.values(credenciales)) expect(JSON.stringify(datos)).not.toContain(valor);
+      return datos;
+    };
+
+    expect(await consultar('1', destino)).toMatchObject({ bot_whatsapp_telefono: destino });
+    expect(await consultar('0', destino)).toMatchObject({ bot_whatsapp_telefono: null });
+    for (const nombre of Object.keys(credenciales)) {
+      expect(await consultar('1', destino, { [nombre]: undefined })).toMatchObject({ bot_whatsapp_telefono: null });
+    }
+    expect(await consultar('1', destino, { WHATSAPP_PHONE_NUMBER_ID: 'inválido' })).toMatchObject({ bot_whatsapp_telefono: null });
+    for (const invalido of [undefined, '', credenciales.WHATSAPP_PHONE_NUMBER_ID, '+0123456789', '+1234567', '+1234567890123456', '+1 2025550123', destino + '?text=abc']) {
+      expect(await consultar('1', invalido)).toMatchObject({ bot_whatsapp_telefono: null });
+    }
+  });
+
   test('dice si el bot de WhatsApp envía de verdad: con WHATSAPP_SEND_READY apagado, no', async () => {
     await alta();
     expect(await (await api('/api/negocio', { uid: 'uid_1', email: PILOTO }, {}, CERRADO)).json()).toMatchObject({ bot_whatsapp_activo: false });

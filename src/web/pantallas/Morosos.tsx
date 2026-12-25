@@ -302,8 +302,8 @@ export function Morosos({ negocio }: { negocio: Negocio }) {
   const morosos = cartera.deudores.filter((d) => enMora(d, ahora, dias)).sort(porAntiguedad);
   const total = morosos.reduce((suma, d) => suma + d.current_balance_cop, 0);
   const sinCopia = cartera.actualizada_en === null;
-  // Como el botón «Enviar con el bot»: solo con el bot encendido o en modo de prueba, y con IA en el plan.
-  const masivo = negocio.permisos.ia && (negocio.bot_whatsapp_activo || negocio.bot_whatsapp_simulado);
+  // Igual que el botón individual, el envío por lote solo se ensaya en el simulador.
+  const masivo = negocio.permisos.ia && negocio.bot_whatsapp_simulado;
   const marcar = (id: string, si: boolean) =>
     setElegidos((antes) => {
       const nuevo = new Set(antes);

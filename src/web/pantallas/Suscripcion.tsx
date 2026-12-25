@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import type { CuentaPago } from '../../shared/cuentas-pago';
 import { api, ErrorApi, type Negocio } from '../api';
 import { Aviso } from '../ui/Aviso';
 import { Boton } from '../ui/Boton';
@@ -13,8 +14,7 @@ import './Suscripcion.css';
 type Pase = { id: string; nombre: string; dias: number; precio_cop: number; cuotas: { deudores: number | null } };
 type Datos = {
   pases: Pase[];
-  /** `PAYMENT_ACCOUNTS_JSON`: lista libre (objetos como `{ banco, tipo, numero, titular }` o textos). */
-  cuentas: unknown[];
+  cuentas: CuentaPago[];
   pago_pendiente: { id: string; plan: string; amount_cop: number; created_at: number } | null;
   ultimo_revisado: { status: 'PAID' | 'REJECTED'; review_note: string | null } | null;
 };
@@ -22,8 +22,6 @@ type Datos = {
 // Las mismas reglas que aplica el servidor (que además mira el contenido del archivo, no solo su tipo).
 const TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 2 * 1024 * 1024;
-
-const ETIQUETA: Record<string, string> = { banco: 'Banco', tipo: 'Tipo de cuenta', numero: 'Número', titular: 'A nombre de' };
 
 function revisarCaptura(archivo: File | null): string | null {
   if (!archivo) return 'Elige la foto o la captura de pantalla del pago.';
@@ -116,7 +114,11 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
       enRevision(false);
     } catch (error) {
       const fallo = error instanceof ErrorApi ? error : new ErrorApi(0, 'error_desconocido');
-      if (fallo.status === 409) {
+      if (fallo.error === 'pagos_no_configurados') {
+        // Retira el destino y la captura. No dejes que una lectura anterior vuelva a mostrarlos.
+        consulta.current++;
+        setDatos((actual) => actual && { ...actual, cuentas: [] });
+      } else if (fallo.error === 'pago_pendiente_existe') {
         enRevision(true);
       } else if (fallo.error === 'plan_invalido') {
         setErrores({ plan: 'Ese pase ya no está disponible. Elige otro.' });
@@ -180,7 +182,7 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
           {rechazado && (
             <Aviso tono="error" titulo="No aprobamos tu último pago">
               <p>Motivo: {rechazado.review_note || 'no quedó anotado.'}</p>
-              <p>Revisa el monto y la cuenta, y vuelve a enviar la captura abajo.</p>
+              {datos.cuentas.length > 0 && <p>Revisa el monto y la cuenta, y vuelve a enviar la captura abajo.</p>}
             </Aviso>
           )}
           <form className="sus__formulario" onSubmit={enviar} noValidate>
@@ -220,11 +222,11 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
 
             <section className="sus__paso" aria-labelledby="sus-paso-2">
               <h2 id="sus-paso-2">
-                <span className="sus__numero">2</span> Paga en una de estas cuentas
+                <span className="sus__numero">2</span> {datos.cuentas.length ? 'Dónde pagar' : 'Pago no disponible'}
               </h2>
               {datos.cuentas.length === 0 ? (
                 <Aviso titulo="Todavía no hay cuentas para pagar">
-                  <p>Estamos configurando dónde recibir los pagos. Por ahora no puedes pagar un pase desde aquí; escríbele a quien te dio acceso a TuListaNegra.</p>
+                  <p>Por ahora no podemos recibir capturas. Si ya pagaste, guarda el comprobante y escríbele a quien te dio acceso a TuListaNegra. No repitas el pago.</p>
                 </Aviso>
               ) : (
                 <>
@@ -242,26 +244,16 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
                     )}
                   </p>
                   <ul className="sus__cuentas">
-                    {datos.cuentas.map((cuenta, i) =>
-                      typeof cuenta === 'string' ? (
-                        <li key={i} className="sus__cuenta">
-                          {cuenta}
-                        </li>
-                      ) : cuenta && typeof cuenta === 'object' ? (
-                        <li key={i} className="sus__cuenta">
-                          <dl>
-                            {Object.entries(cuenta)
-                              .filter(([, v]) => typeof v === 'string' || typeof v === 'number')
-                              .map(([clave, valor]) => (
-                                <div key={clave}>
-                                  <dt>{ETIQUETA[clave] ?? clave}</dt>
-                                  <dd>{String(valor)}</dd>
-                                </div>
-                              ))}
-                          </dl>
-                        </li>
-                      ) : null,
-                    )}
+                    {datos.cuentas.map((cuenta, i) => (
+                      <li key={i} className="sus__cuenta">
+                        <dl>
+                          <div><dt>Banco</dt><dd>{cuenta.banco}</dd></div>
+                          <div><dt>Tipo de cuenta</dt><dd>{cuenta.tipo}</dd></div>
+                          <div><dt>Número</dt><dd>{cuenta.numero}</dd></div>
+                          <div><dt>A nombre de</dt><dd>{cuenta.titular}</dd></div>
+                        </dl>
+                      </li>
+                    ))}
                   </ul>
                 </>
               )}

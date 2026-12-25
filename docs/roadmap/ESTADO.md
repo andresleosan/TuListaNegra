@@ -2,6 +2,7 @@
 
 Lo más nuevo arriba: fecha · código · qué cambió para el tendero o el superadministrador · progreso antes → después.
 
+- 2026-12-25 · SUS-01, SUP-02 y WhatsApp · La consola prepara la cuenta de recaudo y muestra qué falta para conectar Meta. Sin cuenta válida se bloquean las capturas. Verificar la URL no activa el bot y los cobros automáticos quedan solo en el simulador. · 37 → 37 de 39
 - 2026-12-25 · SUP-01, MOS-05 y AUT-01 · Si una actualización retira un módulo, se puede volver a cargar el ingreso o la consola. La copia sin conexión conserva los archivos válidos. Se verificaron los dos perfiles en producción y se eliminaron los datos de prueba. · 37 → 37 de 39
 - 2026-12-24 · AUT-02 · El tendero puede verificar el correo y volver al formulario sin perder sus datos. Se comprobó el acceso con Google y contraseña en Pages y el alta con 72 horas de prueba en una base aislada. · 36 → 37 de 39
 - 2026-11-14 · BAS-05 · TuListaNegra ya está en internet: https://tulistanegra.pages.dev, con su base y sus archivos en Cloudflare y todo apagado (registro cerrado, sin IA ni WhatsApp). Para entrar falta la configuración web de Firebase. · 35 → 36 de 39

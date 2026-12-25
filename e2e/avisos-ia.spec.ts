@@ -29,10 +29,6 @@ test('la tienda ve qué recibe DeepSeek antes de enviar una frase, una foto o un
   await page.getByRole('link', { name: 'mostrador', exact: true }).click();
   await expect(frase).toBeVisible();
 
-  await page.route('**/api/suscripcion', async ruta => {
-    const respuesta = await ruta.fetch();
-    await ruta.fulfill({ response: respuesta, json: { ...(await respuesta.json()), cuentas: ['Banco de prueba'] } });
-  });
   await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Suscripción' }).click();
   await expect(page.getByRole('button', { name: 'Enviar captura' })).toHaveAccessibleDescription(/DeepSeek.*imagen completa.*aunque falle/);
   const captura = page.getByLabel('Foto o captura del pago');

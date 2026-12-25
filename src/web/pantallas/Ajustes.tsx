@@ -39,6 +39,8 @@ function WhatsappTienda({ negocio, soloLectura, alVerificar }: { negocio: Negoci
   const [fallo, setFallo] = useState<ErrorApi | null>(null);
   const [sinLlegar, setSinLlegar] = useState(false);
   const telefono = negocio.whatsapp_phone ? formatoTelefono(negocio.whatsapp_phone) : null;
+  const destino = negocio.bot_whatsapp_activo ? negocio.bot_whatsapp_telefono : null;
+  const apagado = !negocio.bot_whatsapp_activo && !negocio.bot_whatsapp_simulado;
   const bloqueado = soloLectura || fallo?.status === 403;
 
   async function pedir<T>(hacer: () => Promise<T>): Promise<T | null> {
@@ -80,8 +82,14 @@ function WhatsappTienda({ negocio, soloLectura, alVerificar }: { negocio: Negoci
       {negocio.whatsapp_verificado_en ? (
         <>
           <p>Verificado el {fechaLarga(negocio.whatsapp_verificado_en)}</p>
-          <p>Los mensajes que envíes desde este número se toman como órdenes de tu tienda.</p>
+          <p>{apagado ? 'Las órdenes por WhatsApp todavía no están disponibles.' : 'Los mensajes que envíes desde este número se toman como órdenes de tu tienda.'}</p>
         </>
+      ) : apagado ? (
+        <p>La verificación por WhatsApp todavía no está disponible.</p>
+      ) : negocio.bot_whatsapp_activo && !destino ? (
+        <Aviso titulo="Falta configurar el WhatsApp de TuListaNegra">
+          <p>Pídele a quien te dio acceso que revise la configuración antes de verificar tu número.</p>
+        </Aviso>
       ) : (
         <>
           <p>Las órdenes por WhatsApp se activan al verificar el número. Hasta entonces, lo que escribas desde él no se toma como una orden.</p>
@@ -95,13 +103,20 @@ function WhatsappTienda({ negocio, soloLectura, alVerificar }: { negocio: Negoci
               <p className="ajustes-wa__etiqueta">Tu código</p>
               <p className="ajustes-wa__digitos">{`${codigo.codigo.slice(0, 3)} ${codigo.codigo.slice(3)}`}</p>
               <p className="ajustes-wa__etiqueta">Sirve hasta el {fechaLarga(codigo.vence_en)}</p>
-              <p>
-                Envía este código por WhatsApp desde el número de tu tienda (<span className="ajustes-wa__sin-corte">{telefono}</span>) al número de TuListaNegra:{' '}
-                <span className="ajustes-wa__pendiente">número aún sin activar</span>
-              </p>
-              <p className="ajustes__ayuda">
-                TuListaNegra todavía no tiene su número de WhatsApp. Cuando lo tenga, saldrá aquí. Si generas otro código, este deja de servir.
-              </p>
+              {destino ? (
+                <>
+                  <p>
+                    Desde el WhatsApp de tu tienda (<span className="ajustes-wa__sin-corte">{telefono}</span>), envía solo los seis dígitos a TuListaNegra.
+                    Luego vuelve aquí y toca «Ya lo envié».
+                  </p>
+                  <a href={`https://wa.me/${destino.slice(1)}`} target="_blank" rel="noopener noreferrer">
+                    Abrir WhatsApp de TuListaNegra ({formatoTelefono(destino)})
+                  </a>
+                </>
+              ) : (
+                <p>WhatsApp de TuListaNegra · <span className="ajustes-wa__pendiente">número aún sin activar</span></p>
+              )}
+              <p className="ajustes__ayuda">Si generas otro código, este deja de servir.</p>
             </div>
           )}
           {sinLlegar && (

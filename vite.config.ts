@@ -3,6 +3,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { importJWK, SignJWT } from 'jose';
 import { defineConfig, type Plugin } from 'vite';
+import { CUENTAS_FICTICIAS } from './e2e/cuentas.ts';
 import { identidadLocal } from './scripts/dev-identidad.mjs';
 
 /**
@@ -50,4 +51,16 @@ function simuladorDeIdentidad(): Plugin {
 // E2E_ESTADO: carpeta propia para D1 y R2 locales, para que varios recorridos de navegador corran a la vez sin pisarse.
 const estado = process.env.E2E_ESTADO;
 
-export default defineConfig({ plugins: [simuladorDeIdentidad(), react(), cloudflare(estado ? { persistState: { path: estado } } : {})] });
+export default defineConfig(({ command, isPreview }) => ({
+  plugins: [
+    simuladorDeIdentidad(),
+    react(),
+    cloudflare({
+      ...(estado ? { persistState: { path: estado } } : {}),
+      // Solo el servidor local de Playwright. Ningún build ni servidor habitual recibe cuentas de prueba.
+      ...(command === 'serve' && !isPreview && process.env.TLN_E2E === '1'
+        ? { config: { vars: { PAYMENT_ACCOUNTS_JSON: CUENTAS_FICTICIAS } } }
+        : {}),
+    }),
+  ],
+}));

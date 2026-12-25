@@ -34,7 +34,7 @@ export default defineConfig({
   webServer: {
     // Migraciones en la D1 local (con CI=1 no pregunta) y servidor de desarrollo, que prepara la identidad local.
     command: `pnpm exec wrangler d1 migrations apply tulistanegra --local ${estado ? `--persist-to ${estado}` : ''} && pnpm dev --port ${puerto} --strictPort`,
-    env: { CI: '1' },
+    env: { CI: '1', TLN_E2E: '1' },
     url: `http://localhost:${puerto}/api/health`,
     reuseExistingServer: false,
     timeout: 120_000,

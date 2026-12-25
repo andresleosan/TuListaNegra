@@ -17,7 +17,7 @@
     "payments"
   ],
   "criterio": "Pasan los tres casos de la fórmula; aprobar dos veces suma una vez; rechazar termina el desbloqueo; queda auditoría.",
-  "hecho": "Servidor: src/worker/revision.ts (aprobarPago y rechazarPago, cada uno en un db.batch con la condición «sigue pendiente» en todas las sentencias: atómico e idempotente) y rutas de la consola: GET /api/superadmin/pagos (bandeja con monto esperado, lo leído por OCR y alertas de monto distinto y referencia repetida), GET /api/superadmin/archivos/* (captura), POST …/pagos/:id/aprobar y …/rechazar (motivo obligatorio). Pantalla: Bandeja: pendientes con negocio, pase, monto esperado, lectura y alertas en texto; ver captura (blob, se libera al cerrar); Aprobar con confirmación y Rechazar con motivo obligatorio.",
+  "hecho": "Servidor: src/worker/revision.ts (aprobarPago y rechazarPago, cada uno en un db.batch con la condición «sigue pendiente» en todas las sentencias: atómico e idempotente) y rutas de la consola: GET /api/superadmin/pagos (bandeja con monto esperado, lo leído por OCR y alertas de monto distinto y referencia repetida), GET /api/superadmin/archivos/* (captura), POST …/pagos/:id/aprobar y …/rechazar (motivo obligatorio). Pantalla: Bandeja: pendientes con negocio, pase, monto esperado, lectura y alertas en texto; ver captura (blob, se libera al cerrar); Aprobar con confirmación y Rechazar con motivo obligatorio. La bandeja muestra el estado de la cuenta. Si falta o hay un error, permite preparar el texto para Cloudflare en la memoria de la pestaña.",
   "falta": "",
   "externalBlocker": "",
   "nextStep": "",
@@ -27,7 +27,8 @@
     "El control de acceso de estas rutas lo cubre el recorrido de superadmin.test.ts, que las toma del enrutador.",
     "2026-11-14: e2e/consola.spec.ts: ver la captura, rechazar sin motivo → error junto al campo, con motivo sale de la bandeja; aprobar otro pago → sale. Alertas de monto/referencia con respuesta simulada (no hay OCR en local). Capturas docs/roadmap/evidencia/consola-pagos-360.png, consola-pagos-alertas-1280.png.",
     "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil).",
-    "2026-12-25 · Se revisó la misma captura desde dos sesiones. La segunda informa que ya estaba revisada y mantiene la primera decisión y su motivo. Solo se informa del fin de un desbloqueo si lo hubo. Ver consola.spec.ts y suscripcion.spec.ts."
+    "2026-12-25 · Se revisó la misma captura desde dos sesiones. La segunda informa que ya estaba revisada y mantiene la primera decisión y su motivo. Solo se informa del fin de un desbloqueo si lo hubo. Ver consola.spec.ts y suscripcion.spec.ts.",
+    "2026-12-25 · e2e/configuracion.spec.ts y rutas/superadmin.test.ts verifican los tres estados, la conservación de ceros, el rechazo de formatos incorrectos y la eliminación del borrador al cerrar. La consola no recibe números de cuenta del servidor ni persiste el borrador."
   ],
   "actualizado": "2026-12-25"
 }

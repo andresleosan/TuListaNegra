@@ -19,7 +19,7 @@ const SALUD: Record<EstadoPuente['salud'], { sello: string; texto: string }> = {
   sin_eventos: { sello: 'Sin eventos', texto: 'El webhook está listo, pero no ha llegado ningún evento firmado en las últimas 24 horas.' },
   sin_configurar: {
     sello: 'Sin configurar',
-    texto: 'Falta configurar el puente en Cloudflare (el secreto de la app de Meta; con el envío real, también el token y el id del número): el webhook rechaza todo lo que llega.',
+    texto: 'El puente aún no puede recibir mensajes de WhatsApp.',
   },
 };
 
@@ -74,7 +74,17 @@ export function Puente() {
       {carga.tipo === 'lista' && (
         <div className="consola__puente">
           <Estado datos={carga.datos}>
-            <Prueba alEnviar={() => cargar(true)} />
+            {carga.datos.configuracion.simulador || (carga.datos.configuracion.envio_real && carga.datos.salud !== 'sin_configurar') ? (
+              <Prueba alEnviar={() => cargar(true)} />
+            ) : (
+              <section className="consola__bloque" aria-labelledby="pue-previa">
+                <Tarjeta>
+                  <h2 id="pue-previa">Antes del primer envío</h2>
+                  <p>Verifica la URL en Meta y confirma qué mensajes puedes enviar. La prueba requiere la plantilla aprobada <code>prueba_puente</code> y un teléfono verificado de tu tienda.</p>
+                  <p className="consola__nota">Los cobros automáticos están desactivados. Consulta la <a href="https://whatsappbusiness.com/es-la/policy/" target="_blank" rel="noreferrer">política de WhatsApp Business</a>.</p>
+                </Tarjeta>
+              </section>
+            )}
           </Estado>
         </div>
       )}
@@ -86,30 +96,55 @@ export function Puente() {
 function Estado({ datos: d, children }: { datos: EstadoPuente; children: ReactNode }) {
   const c = d.configuracion;
   const h = d.ultimas_24h;
+  const apagado = !c.envio_real && !c.simulador;
   return (
     <>
+      {d.meta && (
+        <section className="consola__bloque consola__bloque--cuentas" aria-labelledby="pue-meta">
+          <Tarjeta>
+            <h2 id="pue-meta">Conexión con Meta</h2>
+            <div className="consola__columnas">
+              <div>
+                <p>URL de devolución de llamada</p>
+                <code>{location.origin}/api/whatsapp/webhook</code>
+                <p className="consola__nota">
+                  {d.meta.alta_disponible ? 'La URL está preparada para la verificación. Confirma el resultado en Meta.'
+                    : c.simulador ? 'El simulador local usa su propia configuración.'
+                    : !c.envio_real ? 'Guarda el mismo token de verificación en Cloudflare y en Meta. Puedes verificar la URL con los envíos apagados.'
+                    : 'Revisa las credenciales del puente antes de verificar la URL.'}
+                </p>
+              </div>
+              <dl className="consola__renglones">
+                {([
+                  ['Token de verificación', d.meta.token_verificacion],
+                  ['Secreto de la app', d.meta.secreto_app],
+                  ['Token de acceso', d.meta.token_acceso],
+                  ['ID del número', d.meta.id_numero],
+                  ['Teléfono público', d.meta.telefono_publico],
+                ] as const).map(([nombre, listo]) => (
+                  <div className="consola__renglon" key={nombre}>
+                    <dt>{nombre}</dt>
+                    <dd>{listo ? 'Presente' : 'Revisar'}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <p className="consola__nota">Se comprueba la configuración de Cloudflare. Solo Meta puede confirmar si las credenciales funcionan.</p>
+          </Tarjeta>
+        </section>
+      )}
+
       <section className="consola__bloque" aria-labelledby="pue-salud">
         <Tarjeta>
           <h2 id="pue-salud">Salud del webhook</h2>
           <p>
-            <span className={`sello consola__sello--${d.salud}`}>{SALUD[d.salud].sello}</span>
+            <span className={`sello consola__sello--${apagado ? 'sin_eventos' : d.salud}`}>{apagado ? 'Recepción apagada' : SALUD[d.salud].sello}</span>
           </p>
-          <p>{SALUD[d.salud].texto}</p>
-          {d.salud === 'sin_configurar' && !c.envio_real && (
-            <p className="consola__nota">Con el bot apagado, el puente solo acepta el secreto de desarrollo del simulador: nada del público entra.</p>
-          )}
+          <p>{apagado ? 'Verificar la URL no activa la recepción ni el envío de mensajes.' : SALUD[d.salud].texto}</p>
           <dl className="consola__renglones">
             <div className="consola__renglon">
               <dt>Envío real</dt>
-              <dd>{c.envio_real ? 'Encendido' : 'Apagado · simulador'}</dd>
-            </div>
-            <div className="consola__renglon">
-              <dt>Secreto de la app</dt>
-              <dd>{c.secreto_app ? 'Puesto' : 'Falta'}</dd>
-            </div>
-            <div className="consola__renglon">
-              <dt>Token de verificación</dt>
-              <dd>{c.token_verificacion ? 'Puesto' : 'Falta'}</dd>
+              <dd>{c.envio_real ? 'Encendido' : c.simulador ? 'Apagado · simulador' : 'Apagado'}</dd>
             </div>
           </dl>
         </Tarjeta>

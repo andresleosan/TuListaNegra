@@ -44,8 +44,9 @@ export type Negocio = {
   whatsapp_phone: string | null;
   /** Cuándo se verificó el teléfono de la tienda (WAP-02); `null` = sin verificar: sus mensajes no son órdenes. */
   whatsapp_verificado_en: number | null;
-  /** `false` mientras `WHATSAPP_SEND_READY` esté apagado: los cobros por bot son de prueba (simulados). */
+  /** Conexión de WhatsApp para verificar la tienda. Los cobros del bot solo se ensayan en el simulador. */
   bot_whatsapp_activo: boolean;
+  bot_whatsapp_telefono?: string | null;
   bot_whatsapp_simulado: boolean;
 };
 
@@ -125,7 +126,16 @@ export type EstadoWa = 'accepted' | 'rejected' | 'unknown' | 'sent' | 'delivered
 export type EstadoPuente = {
   salud: 'sin_configurar' | 'atencion' | 'sin_eventos' | 'ok';
   /** `envio_real`: WHATSAPP_SEND_READY encendido. Secreto y token: puestos y válidos para el gateway actual. */
-  configuracion: { envio_real: boolean; secreto_app: boolean; token_verificacion: boolean };
+  configuracion: { envio_real: boolean; simulador: boolean; secreto_app: boolean; token_verificacion: boolean };
+  /** Comprobación local de Cloudflare, sin incluir valores. */
+  meta: {
+    alta_disponible: boolean;
+    secreto_app: boolean;
+    token_verificacion: boolean;
+    token_acceso: boolean;
+    id_numero: boolean;
+    telefono_publico: boolean;
+  };
   /** Último evento que el webhook aceptó con firma válida: un mensaje entrante o un estado de un envío nuestro. */
   ultimo_evento: { en: number; tipo: 'mensaje' | 'estado' } | null;
   ultimo_saliente: { en: number; estado: EstadoWa } | null;

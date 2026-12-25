@@ -42,6 +42,9 @@ suscripcion.get('/', async (c) => {
 
 // Del navegador solo se leen `plan` y `captura`: monto, días, estado, id y negocio los pone el servidor.
 suscripcion.post('/pagos', limitar('LIMITE_SUBIDAS', (c) => c.var.negocio.id), async (c) => {
+  // La configuración puede cambiar mientras el tendero tiene abierto el formulario.
+  if (!cuentasDePago(c.env.PAYMENT_ACCOUNTS_JSON).length) return c.json({ error: 'pagos_no_configurados' }, 503);
+
   // El tamaño se decide ANTES de leer: un cuerpo de longitud desconocida o excesiva no llega a memoria.
   const largo = Number(c.req.header('Content-Length') || NaN);
   if (Number.isNaN(largo)) return c.json({ error: 'falta_content_length' }, 411);

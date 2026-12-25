@@ -144,3 +144,42 @@ test('guardar ajustes, recargar, verlos en los cobros; vencida no cambia nada', 
 
   expect(errores).toEqual([]);
 });
+
+test('verificación de WhatsApp: el destino público solo aparece con el bot activo y el enlace no lleva el código', async ({ page }, info) => {
+  const clave = await abrirTienda(page, info.project.name === 'movil-360');
+  const tienda = await apiComo(page, uidDe(clave), '/negocio');
+  const destino = '+12025550123';
+  let activo = false;
+  let telefono: string | null = null;
+  await page.route('**/api/negocio', async (ruta) => {
+    if (ruta.request().method() !== 'GET') return ruta.fallback();
+    await ruta.fulfill({ json: {
+      ...tienda, whatsapp_verificado_en: null, bot_whatsapp_activo: activo, bot_whatsapp_simulado: false, bot_whatsapp_telefono: telefono,
+    } });
+  });
+  await page.route('**/api/negocio/whatsapp/codigo', (ruta) => ruta.fulfill({ json: { codigo: '123456', vence_en: Date.now() + 600_000 } }));
+  await page.goto('/ajustes');
+  const wa = page.getByRole('region', { name: 'WhatsApp de la tienda' });
+  await expect(wa.getByText('La verificación por WhatsApp todavía no está disponible.')).toBeVisible();
+  await expect(wa.getByRole('button', { name: 'Generar código' })).toHaveCount(0);
+  await expect(wa.getByRole('link')).toHaveCount(0);
+  await expect(wa.getByText('Modo de prueba')).toHaveCount(0);
+
+  activo = true;
+  await page.reload();
+  await expect(wa.getByText('Falta configurar el WhatsApp de TuListaNegra')).toBeVisible();
+  await expect(wa.getByRole('button', { name: 'Generar código' })).toHaveCount(0);
+  await expect(wa.getByRole('link')).toHaveCount(0);
+  await expect(wa.getByText('Modo de prueba')).toHaveCount(0);
+  await sinDesborde(page);
+
+  telefono = destino;
+  await page.reload();
+  await wa.getByRole('button', { name: 'Generar código' }).click();
+  await expect(wa.getByText('123 456', { exact: true })).toBeVisible();
+  const enlace = wa.getByRole('link', { name: /Abrir WhatsApp/ });
+  await expect(enlace).toHaveAttribute('href', 'https://wa.me/12025550123');
+  await expect(enlace).toHaveAttribute('rel', /noreferrer/);
+  await expect(wa.getByText('número aún sin activar')).toHaveCount(0);
+  await sinDesborde(page);
+});

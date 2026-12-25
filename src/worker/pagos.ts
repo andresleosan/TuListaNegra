@@ -1,6 +1,7 @@
 // Reglas puras del pago por captura (B2): tipo de la imagen, desbloqueo preventivo y cuentas de pago.
 import type { EstadoNegocio } from '../shared/acceso';
 import type { ESTADOS_PAGO } from './db/schema';
+export { cuentasDePago } from '../shared/cuentas-pago';
 
 export const MAX_CAPTURA_BYTES = 2 * 1024 * 1024;
 export const DESBLOQUEO_MS = 24 * 3_600_000;
@@ -24,13 +25,3 @@ export function tipoDeImagen(bytes: Uint8Array): TipoImagen | null {
  */
 export const elegibleDesbloqueo = (estado: EstadoNegocio, ultimoRevisado: (typeof ESTADOS_PAGO)[number] | null): boolean =>
   estado === 'EXPIRED_READONLY' && ultimoRevisado !== 'REJECTED';
-
-/** Cuentas donde se paga (variable `PAYMENT_ACCOUNTS_JSON`). Si falta o no es una lista JSON, no hay cuentas. */
-export function cuentasDePago(json: string | undefined): unknown[] {
-  try {
-    const cuentas: unknown = JSON.parse(json ?? '');
-    return Array.isArray(cuentas) ? cuentas : [];
-  } catch {
-    return [];
-  }
-}

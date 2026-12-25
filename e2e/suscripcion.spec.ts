@@ -19,20 +19,12 @@ async function abrirTienda(pagina: Page, movil: boolean) {
   return clave;
 }
 
-// `.dev.vars` no trae PAYMENT_ACCOUNTS_JSON: las cuentas se simulan en la respuesta de GET /api/suscripcion.
-const CUENTAS = [{ banco: 'Banco de prueba', tipo: 'Ahorros', numero: '000-000000-00', titular: 'Titular ficticio' }];
-
 // PNG mínimo de 1×1 (firma + IHDR + IDAT + IEND).
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
-/**
- * Simula cuentas y, si `sinPendiente`, que la pantalla no vea el pago pendiente hasta que intente subir otro
- * (como si lo hubiera enviado otro celular). En desarrollo React pide dos veces al montar: por eso no basta «la primera».
- */
-async function simularCuentas(pagina: Page, sinPendiente = false) {
+/** Como si otro celular enviara el pago justo antes de que esta pantalla intentara subir otro. */
+async function ocultarPendiente(pagina: Page) {
   let subio = false;
-  await pagina.unroute('**/api/suscripcion');
-  await pagina.unroute('**/api/suscripcion/pagos');
   await pagina.route('**/api/suscripcion/pagos', (ruta) => {
     subio = true;
     return ruta.fallback();
@@ -40,8 +32,8 @@ async function simularCuentas(pagina: Page, sinPendiente = false) {
   await pagina.route('**/api/suscripcion', async (ruta) => {
     const respuesta = await ruta.fetch();
     const cuerpo = await respuesta.json();
-    if (sinPendiente && !subio) cuerpo.pago_pendiente = null;
-    await ruta.fulfill({ response: respuesta, json: { ...cuerpo, cuentas: CUENTAS } });
+    if (!subio) cuerpo.pago_pendiente = null;
+    await ruta.fulfill({ response: respuesta, json: cuerpo });
   });
 }
 
@@ -67,15 +59,7 @@ test('pases, cuentas, rechazos de la captura, pago en revisión y segundo pago r
     await expect(page.locator('label', { has: opcion })).toContainText(formatoCOP(pase.precio_cop));
     await expect(page.locator('label', { has: opcion })).toContainText(`${pase.dias} días`);
   }
-  // Sin cuentas configuradas se dice claro y no se ofrece subir nada.
-  if (servidor.cuentas.length === 0) {
-    await expect(page.getByText('Todavía no hay cuentas para pagar')).toBeVisible();
-    await expect(page.getByLabel('Foto o captura del pago')).toHaveCount(0);
-  }
-  await sinDesborde(page);
-
-  await simularCuentas(page);
-  await page.reload();
+  // El Worker de Playwright entrega el destino ficticio y valida las subidas con la misma configuración.
   await expect(page.getByText('Banco de prueba')).toBeVisible();
   await expect(page.getByText('000-000000-00')).toBeVisible();
 
@@ -118,7 +102,7 @@ test('pases, cuentas, rechazos de la captura, pago en revisión y segundo pago r
   if (movil) await captura(page, 'suscripcion-pendiente-360');
 
   // Segundo pago con la pantalla desactualizada (como desde otro celular): el servidor responde 409 y se explica.
-  await simularCuentas(page, true);
+  await ocultarPendiente(page);
   await page.reload();
   await page.getByRole('radio', { name: new RegExp(servidor.pases[0].nombre) }).check();
   await campo.setInputFiles({ name: 'otro.png', mimeType: 'image/png', buffer: PNG });
@@ -138,7 +122,6 @@ test('dos sesiones: la tienda ve la revisión del pase y los cambios de acceso d
   const clave = `pase_${ancho}`;
   await tiendaNueva(page, clave, ancho === 360 ? '383' : '384', tienda);
   const antes = await apiComo(page, uidDe(clave), '/negocio');
-  await simularCuentas(page);
   const abrir = (nombre: string) => page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: nombre }).click();
   await abrir('Suscripción');
   const enviar = async (nombre: string) => {
@@ -158,6 +141,17 @@ test('dos sesiones: la tienda ve la revisión del pase y los cambios de acceso d
   await expect(capturaPago).toHaveValue('');
   await page.getByRole('button', { name: 'Enviar captura' }).click();
   await expect(page.getByText('Elige la foto o la captura de pantalla del pago.')).toBeVisible();
+  // Se retiró la configuración de cobro mientras la pantalla seguía abierta.
+  await page.route('**/api/suscripcion/pagos', (r) => r.fulfill({ status: 503, json: { error: 'pagos_no_configurados' } }), { times: 1 });
+  await capturaPago.setInputFiles({ name: 'anterior.png', mimeType: 'image/png', buffer: PNG });
+  await page.getByRole('button', { name: 'Enviar captura' }).click();
+  await expect(page.getByText('Todavía no hay cuentas para pagar')).toBeVisible();
+  await expect(page.getByText(/No repitas el pago/)).toBeVisible();
+  await expect(page.getByText('Banco de prueba')).toHaveCount(0);
+  await expect(capturaPago).toHaveCount(0);
+  await sinDesborde(page);
+  await page.reload();
+  await expect(capturaPago).toHaveValue('');
   expect((await apiComo(page, uidDe(clave), '/suscripcion')).pago_pendiente).toBeNull();
   await enviar('pago.png');
   const admin = await browser.newPage({ baseURL, viewport: page.viewportSize(), locale: 'es-CO', timezoneId: 'America/Bogota' });

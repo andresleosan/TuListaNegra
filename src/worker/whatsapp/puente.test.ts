@@ -40,6 +40,24 @@ afterEach(() => {
 });
 
 describe('estado del puente', () => {
+  test('muestra solo la presencia de valores de Meta, aun antes de activar el envío', async () => {
+    const datos = {
+      TEST_WHATSAPP_SIMULADO: undefined, WHATSAPP_SEND_READY: '0', WHATSAPP_VERIFY_TOKEN: 'clave-de-alta',
+      WHATSAPP_APP_SECRET: 'secreto-de-ensayo', WHATSAPP_ACCESS_TOKEN: 'acceso-de-ensayo',
+      WHATSAPP_PHONE_NUMBER_ID: '1234567890', WHATSAPP_PUBLIC_PHONE: TEL_ADMIN,
+    };
+    const r = await json(estadoPuente(entorno(datos)));
+    expect(r).toMatchObject({
+      salud: 'sin_configurar',
+      configuracion: { envio_real: false, simulador: false },
+      meta: { alta_disponible: true, secreto_app: true, token_verificacion: true, token_acceso: true, id_numero: true, telefono_publico: true },
+    });
+    for (const valor of Object.values(datos)) if (valor && valor.length > 1) expect(JSON.stringify(r)).not.toContain(valor);
+    const conError = await json(estadoPuente(entorno({ ...datos, WHATSAPP_PHONE_NUMBER_ID: 'inválido', WHATSAPP_ACCESS_TOKEN: '  ', WHATSAPP_PUBLIC_PHONE: '123' })));
+    expect(conError.meta).toMatchObject({ id_numero: false, token_acceso: false, telefono_publico: false });
+    expect(await salientes()).toEqual([]);
+  });
+
   test('sin secreto de la app → sin_configurar', async () => {
     const r = await json(estadoPuente(entorno({ WHATSAPP_APP_SECRET: undefined, WHATSAPP_VERIFY_TOKEN: undefined })));
     expect(r).toMatchObject({ salud: 'sin_configurar', configuracion: { envio_real: false, secreto_app: false, token_verificacion: false } });
@@ -59,7 +77,8 @@ describe('estado del puente', () => {
   test('sin eventos → sin_eventos; un entrante firmado → ok, con su fecha y los contadores', async () => {
     expect(await json(estadoPuente())).toEqual({
       salud: 'sin_eventos',
-      configuracion: { envio_real: false, secreto_app: true, token_verificacion: true },
+      configuracion: { envio_real: false, simulador: true, secreto_app: true, token_verificacion: true },
+      meta: { alta_disponible: false, secreto_app: false, token_verificacion: false, token_acceso: false, id_numero: false, telefono_publico: false },
       ultimo_evento: null,
       ultimo_saliente: null,
       ultimas_24h: { entrantes: 0, sin_enrutar: 0, en_eleccion: 0, salientes: { accepted: 0, rejected: 0, unknown: 0, sent: 0, delivered: 0, read: 0, failed: 0 } },

@@ -143,9 +143,9 @@ export function BotonCobrar({ negocio, deudor, alCobrar }: Props) {
             <Boton aria-describedby={`aviso-cobro-${deudor.id}`} onClick={cobrar} disabled={enviando !== null}>
               {enviando === 'enlace' ? 'Preparando…' : 'Abrir WhatsApp'}
             </Boton>
-            {negocio.permisos.ia && (negocio.bot_whatsapp_activo || negocio.bot_whatsapp_simulado) && (
+            {negocio.permisos.ia && negocio.bot_whatsapp_simulado && (
               <Boton variante="secundaria" onClick={enviarConBot} disabled={enviando !== null}>
-                {enviando === 'bot' ? 'Enviando…' : negocio.bot_whatsapp_activo ? 'Enviar con el bot' : 'Enviar con el bot (simulado)'}
+                {enviando === 'bot' ? 'Enviando…' : 'Enviar con el bot (simulado)'}
               </Boton>
             )}
             <Boton variante="secundaria" onClick={() => setAbierto(false)}>

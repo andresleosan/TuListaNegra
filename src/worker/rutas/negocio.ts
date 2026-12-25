@@ -14,6 +14,8 @@ import { ipDe, limitar } from '../limite';
 import { cuotasDe, PLANES } from '../planes';
 import { enLista } from '../superadmin';
 import { cuerpo } from '../validar';
+import { metaConfigurada } from '../whatsapp/meta-gateway';
+import { telefonoPublico } from '../whatsapp/telefono-publico';
 import { emitirCodigo } from '../whatsapp/verificacion';
 
 export const negocio = new Hono<AppEnv>();
@@ -58,7 +60,8 @@ function cuerpoNegocio(n: Negocio, estado: EstadoNegocio, env: Env) {
     whatsapp_verificado_en: n.whatsapp_verified_at,
     // Apagado (A3), los cobros por bot van al simulador: la app los marca como de prueba.
     bot_whatsapp_activo: env.WHATSAPP_SEND_READY === '1',
-    // Solo desarrollo: el botón del bot se ofrece contra el simulador. En producción con el interruptor apagado, no aparece.
+    bot_whatsapp_telefono: env.WHATSAPP_SEND_READY === '1' && metaConfigurada(env) ? telefonoPublico(env.WHATSAPP_PUBLIC_PHONE) : null,
+    // El botón de cobro por bot solo se ofrece para el simulador de desarrollo.
     bot_whatsapp_simulado: env.WHATSAPP_SEND_READY !== '1' && env.TEST_WHATSAPP_SIMULADO === '1',
   };
 }

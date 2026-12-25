@@ -83,6 +83,8 @@ describe('GET /api/suscripcion', () => {
     const cuentas = [{ banco: 'Banco de prueba', tipo: 'Ahorros', numero: '000-000000-00', titular: 'Titular ficticio' }];
     expect(await (await suscripcionCon(JSON.stringify(cuentas))).json()).toMatchObject({ cuentas });
     expect(await (await suscripcionCon('[{"banco":')).json()).toMatchObject({ cuentas: [] });
+    const extra = JSON.stringify([...cuentas, { ...cuentas[0], privado: 'no publicar' }]);
+    expect(await (await suscripcionCon(extra)).json()).toMatchObject({ cuentas: [] });
   });
 
   test('muestra el pago pendiente y el último revisado con su nota, solo los del negocio de la sesión', async () => {
@@ -494,6 +496,21 @@ describe('POST /api/suscripcion/pagos: lectura de la captura (IAS-03)', () => {
     }));
     return { entorno: { ...env, AI_READY: '1', DEEPSEEK_API_KEY: 'clave-de-prueba', SUPERADMIN_EMAILS: ADMIN.email }, run };
   }
+
+  test.each([undefined, '[]', '[{"banco":"Banco de prueba"}]', '{no es JSON'])(
+    'sin cuentas válidas (%s) no se guarda la foto, no se consulta la IA ni se desbloquea la tienda',
+    async (cuentas) => {
+      await sembrarNegocio('uid_1', EN_ESTADO.EXPIRED_READONLY());
+      const { entorno, run } = conVision();
+      const res = await subir(undefined, {}, {}, { ...entorno, PAYMENT_ACCOUNTS_JSON: cuentas });
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: 'pagos_no_configurados' });
+      expect(run).not.toHaveBeenCalled();
+      expect(await clavesR2()).toEqual([]);
+      expect(await pagosDe()).toEqual([]);
+      expect((await negocioEnBd())!.grace_unlock_ends_at).toBeNull();
+    },
+  );
 
   const subirCon = async (entorno: Env, plan = 'PASS_7D', uid = 'uid_1') => {
     const res = await subir({ plan, captura: imagen() }, { uid }, {}, entorno);

@@ -1,7 +1,14 @@
 // Elige la implementación de `SarinGateway`. Con WHATSAPP_SEND_READY apagado (A3) es SIEMPRE el simulador.
 import { MetaCloudGateway } from './meta-gateway';
-import { SimulatedGateway } from './simulado';
+import { PREFIJO_DEV, SimulatedGateway } from './simulado';
 import type { SarinGateway } from './tipos';
+
+/** Solo para el reto GET previo al alta. Nunca habilita la recepción de mensajes ni el envío. */
+export function tokenDeAltaMeta(env: Env): string | undefined {
+  if (env.WHATSAPP_SEND_READY !== '0' || env.TEST_WHATSAPP_SIMULADO === '1') return undefined;
+  const token = env.WHATSAPP_VERIFY_TOKEN?.trim();
+  return token && !token.startsWith(PREFIJO_DEV) ? token : undefined;
+}
 
 /**
  * `negocio`: la tienda en cuyo nombre se envía (fuera de la interfaz del contrato, que no lleva negocio). Cada envío

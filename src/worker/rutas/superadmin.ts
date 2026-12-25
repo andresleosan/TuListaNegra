@@ -7,6 +7,7 @@ import { servirObjeto } from '../archivos';
 import type { AppEnv } from '../auth';
 import { type businesses, ESTADOS_PAGO } from '../db/schema';
 import { indicadores } from '../indicadores';
+import { cuentasDePago } from '../pagos';
 import { DIA } from '../planes';
 import { aprobarPago, rechazarPago, type ResultadoRevision } from '../revision';
 import { requiereSuperadmin } from '../superadmin';
@@ -40,7 +41,12 @@ superadmin.get('/pagos', async (c) => {
      FROM subscription_payments p JOIN businesses b ON b.id = p.business_id
      WHERE p.status = ? ORDER BY p.created_at, p.id LIMIT 200`,
   ).bind(estado).all();
-  return c.json({ pagos: results.map((p) => ({ ...p, monto_no_coincide: Boolean(p.monto_no_coincide), referencia_repetida: Boolean(p.referencia_repetida) })) });
+  const cuentas = c.env.PAYMENT_ACCOUNTS_JSON?.trim();
+  const recaudo = !cuentas || /^\[\s*\]$/.test(cuentas) ? 'sin_configurar' : cuentasDePago(cuentas).length ? 'configurado' : 'revisar';
+  return c.json({
+    recaudo,
+    pagos: results.map((p) => ({ ...p, monto_no_coincide: Boolean(p.monto_no_coincide), referencia_repetida: Boolean(p.referencia_repetida) })),
+  });
 });
 
 // La captura de cualquier negocio: solo llega aquí quien pasó requiereSuperadmin.

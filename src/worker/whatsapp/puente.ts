@@ -14,7 +14,9 @@
 // 3. `sin_eventos`: ningún evento firmado en las últimas 24 h.
 // 4. `ok`: hubo eventos firmados en las últimas 24 h y nada de lo anterior.
 import type { ESTADOS_WA } from '../db/schema';
-import { gatewayPara } from './index';
+import { gatewayPara, tokenDeAltaMeta } from './index';
+import { estadoCredencialesMeta } from './meta-gateway';
+import { telefonoPublico } from './telefono-publico';
 import { PREFIJO_DEV } from './simulado';
 import type { NombrePlantilla } from './tipos';
 
@@ -48,16 +50,6 @@ function puesto(env: Env, valor: string | undefined): boolean {
   return env.WHATSAPP_SEND_READY === '1' ? !deDesarrollo : deDesarrollo;
 }
 
-/** El gateway real comprueba toda su configuración al armarse (y lanza si falta algo): se le pregunta a él. */
-function gatewayListo(env: Env): boolean {
-  try {
-    gatewayPara(env);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // ponytail: recorre whatsapp_messages sin índice por fecha; si la tabla crece, índice en (direction, created_at).
 export async function estadoPuente(env: Env, ahora: number) {
   const desde = ahora - VENTANA_SALUD_MS;
@@ -80,11 +72,26 @@ export async function estadoPuente(env: Env, ahora: number) {
     t.ultimo_entrante === null && t.ultimo_estado === null ? null
       : (t.ultimo_estado ?? 0) > (t.ultimo_entrante ?? 0) ? { en: t.ultimo_estado!, tipo: 'estado' as const }
       : { en: t.ultimo_entrante!, tipo: 'mensaje' as const };
-  const configuracion = { envio_real: env.WHATSAPP_SEND_READY === '1', secreto_app: puesto(env, env.WHATSAPP_APP_SECRET), token_verificacion: puesto(env, env.WHATSAPP_VERIFY_TOKEN) };
-  const configurado = configuracion.envio_real ? gatewayListo(env) : configuracion.secreto_app;
+  const configuracion = {
+    envio_real: env.WHATSAPP_SEND_READY === '1',
+    simulador: env.WHATSAPP_SEND_READY !== '1' && env.TEST_WHATSAPP_SIMULADO === '1',
+    secreto_app: puesto(env, env.WHATSAPP_APP_SECRET),
+    token_verificacion: puesto(env, env.WHATSAPP_VERIFY_TOKEN),
+  };
+  // Inspección local. Los indicadores no confirman que Meta haya validado la cuenta.
+  const presentes = estadoCredencialesMeta(env);
+  const configurado = configuracion.envio_real ? Object.values(presentes).every(Boolean) : configuracion.secreto_app;
   return {
     salud: saludDe({ configurado, evento_reciente: (ultimo_evento?.en ?? 0) >= desde, entrantes: t.entrantes, sin_enrutar: t.sin_enrutar, salientes }),
     configuracion,
+    meta: {
+      alta_disponible: configuracion.envio_real ? configurado : Boolean(tokenDeAltaMeta(env)),
+      secreto_app: presentes.WHATSAPP_APP_SECRET,
+      token_verificacion: presentes.WHATSAPP_VERIFY_TOKEN,
+      token_acceso: presentes.WHATSAPP_ACCESS_TOKEN,
+      id_numero: presentes.WHATSAPP_PHONE_NUMBER_ID,
+      telefono_publico: telefonoPublico(env.WHATSAPP_PUBLIC_PHONE) !== null,
+    },
     ultimo_evento,
     ultimo_saliente: (ultimo!.results[0] as { en: number; estado: EstadoWa } | undefined) ?? null,
     ultimas_24h: { entrantes: t.entrantes, sin_enrutar: t.sin_enrutar, en_eleccion: t.en_eleccion, salientes },

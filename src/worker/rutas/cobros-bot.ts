@@ -61,8 +61,8 @@ class SinEnvio extends Error {
 
 type Desenlace = { status: string; code?: string | null };
 
-/** Con el interruptor apagado, solo donde el simulador está habilitado a propósito (desarrollo y pruebas). */
-const botApagado = (env: Env) => env.WHATSAPP_SEND_READY !== '1' && env.TEST_WHATSAPP_SIMULADO !== '1';
+/** El alta del puente no habilita la cobranza de deudas. Solo se ensaya en el simulador local. */
+const botApagado = (env: Env) => env.WHATSAPP_SEND_READY !== '0' || env.TEST_WHATSAPP_SIMULADO !== '1';
 
 /** Corre el trabajo bajo waitUntil, para que un cliente que se desconecta no lo deje a medias. */
 function sinCortes<T>(ctx: () => { waitUntil(p: Promise<unknown>): void }, trabajo: Promise<T>): Promise<T> {

@@ -278,8 +278,57 @@ describe('reto GET de alta', () => {
   });
 });
 
+describe('alta de Meta antes de encender el bot', () => {
+  const token = 'verificacion-ficticia-del-piloto';
+  const preparacion = (extra: Partial<Env> = {}) => entornoWa({
+    WHATSAPP_SEND_READY: '0', TEST_WHATSAPP_SIMULADO: undefined, WHATSAPP_VERIFY_TOKEN: token,
+    WHATSAPP_APP_SECRET: undefined, WHATSAPP_ACCESS_TOKEN: undefined, WHATSAPP_PHONE_NUMBER_ID: undefined,
+    ...extra,
+  });
+  const reto = (entorno: Env, recibido = token, modo = 'subscribe') =>
+    app.request(`/api/whatsapp/webhook?${new URLSearchParams({
+      'hub.mode': modo, 'hub.verify_token': recibido, 'hub.challenge': '001234',
+    })}`, {}, entorno);
+
+  test('solo hace falta el token de verificación para el GET, sin tráfico saliente ni mensajes guardados', async () => {
+    const red = vi.spyOn(globalThis, 'fetch');
+    const res = await reto(preparacion({ WHATSAPP_VERIFY_TOKEN: `  ${token}\n` }));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('001234');
+    expect(res.headers.get('Content-Type')).toMatch(/^text\/plain/);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(red).not.toHaveBeenCalled();
+    expect(await filas()).toEqual([]);
+  });
+
+  test('aunque el alta funcione y estén los secretos, el webhook no recibe mensajes reales', async () => {
+    const secreto = 'app-ficticia-del-piloto';
+    const entorno = preparacion({
+      WHATSAPP_APP_SECRET: secreto, WHATSAPP_ACCESS_TOKEN: 'acceso-ficticio', WHATSAPP_PHONE_NUMBER_ID: '100000000000001',
+    });
+    const bytes = bytesDe(unTexto());
+    expect((await reto(entorno)).status).toBe(200);
+    expect((await postWebhook(bytes, await firmar(bytes, secreto), entorno)).status).toBe(401);
+    expect(await filas()).toEqual([]);
+  });
+
+  test.each([undefined, '', '   ', TOKEN_DEV, `  ${TOKEN_DEV}`])('rechaza el token ausente o de desarrollo (%j)', async (valor) => {
+    const res = await reto(preparacion({ WHATSAPP_VERIFY_TOKEN: valor }), valor ?? '');
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe('');
+  });
+
+  test('conserva la validación del modo, token y reto y exige el interruptor explícitamente apagado', async () => {
+    expect((await reto(preparacion(), 'otro-token')).status).toBe(403);
+    expect((await reto(preparacion(), token, 'unsubscribe')).status).toBe(403);
+    const sinReto = await app.request(`/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=${token}`, {}, preparacion());
+    expect(sinReto.status).toBe(403);
+    expect((await reto(preparacion({ WHATSAPP_SEND_READY: 'otro' }))).status).toBe(403);
+  });
+});
+
 describe('revisión independiente de WAP-01', () => {
-  test('A1.6: con WHATSAPP_SEND_READY apagado, un secreto real (sin el prefijo de desarrollo) no recoge nada: 401 y reto 403', async () => {
+  test('A1.6: en el simulador de pruebas, un secreto real (sin el prefijo de desarrollo) no recoge nada: 401 y reto 403', async () => {
     const real = entornoWa({ WHATSAPP_APP_SECRET: 'secreto-real-de-meta', WHATSAPP_VERIFY_TOKEN: 'token-real' });
     const bytes = bytesDe(unTexto());
     expect((await postWebhook(bytes, await firmar(bytes, 'secreto-real-de-meta'), real)).status).toBe(401);

@@ -17,6 +17,8 @@ declare namespace Cloudflare {
     WHATSAPP_ACCESS_TOKEN?: string;
     /** Id del número de WhatsApp en Meta (solo dígitos; no es el teléfono). Solo se usa con WHATSAPP_SEND_READY = "1". */
     WHATSAPP_PHONE_NUMBER_ID?: string;
+    /** Línea pública para que el tendero envíe su código. No es el identificador interno de Meta. */
+    WHATSAPP_PUBLIC_PHONE?: string;
     /** Solo desarrollo y pruebas: habilita el cobro por bot contra el simulador con el interruptor apagado. check:release lo prohíbe en producción. */
     TEST_WHATSAPP_SIMULADO?: string;
     /** Solo pruebas y simulador local: JWKS propio en vez del de Google. check:release impide que llegue a producción. */

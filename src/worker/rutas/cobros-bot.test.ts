@@ -269,11 +269,12 @@ describe('respuesta del gateway', () => {
     expect(await salientes()).toEqual([]);
   });
 
-  test('con el interruptor encendido y sin gateway real, falla cerrado: nada sale, nada se gasta ni se anota', async () => {
+  test('con el interruptor encendido tampoco se cobra mediante el simulador', async () => {
     await sembrarNegocio();
     const id = await deudorCobrable();
     const res = await enviar(id, { entorno: { ...env, WHATSAPP_SEND_READY: '1' } });
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'bot_apagado' });
     await nadaPaso(id);
   });
 });
@@ -450,6 +451,21 @@ describe('cobro masivo (WAP-07): POST /api/cobros-bot/lote', () => {
     expect(await json(lote([a, b]))).toEqual({ simulado: true, enviados: 0, sin_confirmar: 1, fuera: { RECHAZADO: 1 } });
     expect(await usados()).toBe(1); // solo el ambiguo: pudo salir
     expect([await ultimoCobro(a), await ultimoCobro(b)]).toEqual([null, MARTES_10]);
+  });
+
+  test('la conexión real para verificar tiendas no habilita cobros individuales ni por lote', async () => {
+    await sembrarNegocio();
+    const id = await deudorCobrable();
+    const entorno = {
+      ...env, WHATSAPP_SEND_READY: '1', TEST_WHATSAPP_SIMULADO: undefined,
+      WHATSAPP_PHONE_NUMBER_ID: '1111111', WHATSAPP_VERIFY_TOKEN: 'verificacion-ficticia',
+      WHATSAPP_ACCESS_TOKEN: 'acceso-ficticio', WHATSAPP_APP_SECRET: 'secreto-ficticio',
+    };
+    for (const res of [await enviar(id, { entorno }), await lote([id], { entorno })]) {
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: 'bot_apagado' });
+    }
+    await nadaPaso(id);
   });
 
   test('en producción con el interruptor apagado → 409 bot_apagado: ni cuota, ni anotación, ni fila', async () => {

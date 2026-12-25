@@ -53,12 +53,22 @@ describe('tipoDeImagen: por firma de bytes', () => {
 });
 
 describe('cuentasDePago', () => {
+  const cuenta = { banco: 'Banco de prueba', tipo: 'Ahorros', numero: '001 234-567', titular: 'Titular ficticio' };
   test.each<[string, string | undefined, unknown]>([
     ['sin variable', undefined, []],
     ['vacía', '', []],
     ['JSON inválido', '{no es json', []],
     ['JSON que no es una lista', '{"banco":"X"}', []],
-    ['lista', '[{"banco":"Banco de prueba","numero":"000"}]', [{ banco: 'Banco de prueba', numero: '000' }]],
+    ['recorta los bordes y respeta los separadores y ceros iniciales', JSON.stringify([{ ...cuenta, banco: ' Banco de prueba ' }]), [cuenta]],
+    ['varios destinos', JSON.stringify([cuenta, { ...cuenta, numero: '0001234' }]), [cuenta, { ...cuenta, numero: '0001234' }]],
+    ['sin titular', JSON.stringify([{ ...cuenta, titular: undefined }]), []],
+    ['tipo vacío', JSON.stringify([{ ...cuenta, tipo: '  ' }]), []],
+    ['número como entero', JSON.stringify([{ ...cuenta, numero: 1234567 }]), []],
+    ['número sin dígitos', JSON.stringify([{ ...cuenta, numero: '----' }]), []],
+    ['número con letras', JSON.stringify([{ ...cuenta, numero: '001a23' }]), []],
+    ['texto libre', JSON.stringify(['Banco de prueba']), []],
+    ['un dato extra invalida toda la lista', JSON.stringify([cuenta, { ...cuenta, privado: 'no publicar' }]), []],
+    ['un dato inválido entre cuentas correctas', JSON.stringify([cuenta, null, cuenta]), []],
   ])('%s', (_nombre, json, esperado) => {
     expect(cuentasDePago(json)).toEqual(esperado);
   });
