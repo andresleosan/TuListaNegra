@@ -71,6 +71,9 @@ deudores.get('/', async (c) => {
 
 deudores.post('/', async (c) => {
   const d = await cuerpo(c, Datos.refine(conDocumento, SIN_TIPO));
+  if (d.wa_consentimiento && !d.whatsapp_phone) {
+    return c.json({ error: 'datos_invalidos', campos: ['whatsapp_phone'] }, 400);
+  }
   const negocio = c.var.negocio;
   const limite = cuotasDe(negocio).deudores; // null = sin límite; los archivados también cuentan
   const ahora = Date.now();
@@ -117,6 +120,9 @@ deudores.patch('/:id', async (c) => {
   if ('doc_number' in d) cambios.doc_last4 = d.doc_number ? d.doc_number.slice(-4) : null;
   if ('doc_number' in d && !d.doc_number) cambios.doc_type = null;
   const final = { ...actual, ...cambios };
+  if (wa_consentimiento && !final.whatsapp_phone) {
+    return c.json({ error: 'datos_invalidos', campos: ['whatsapp_phone'] }, 400);
+  }
   if (!conDocumento(final)) {
     return c.json({ error: 'datos_invalidos', campos: ['doc_type'] }, 400);
   }

@@ -180,6 +180,27 @@ describe('lista para la copia local', () => {
 });
 
 describe('aislamiento y permisos', () => {
+  test('no registra permiso de WhatsApp sin número al crear la ficha', async () => {
+    await sembrarNegocio();
+    const respuesta = await crear({ full_name: 'Sin número', wa_consentimiento: true });
+    expect(respuesta.status).toBe(400);
+    expect(await respuesta.json()).toMatchObject({ error: 'datos_invalidos', campos: ['whatsapp_phone'] });
+    expect((await json(api('/api/deudores'))).deudores).toEqual([]);
+  });
+
+  test('para declarar el permiso se necesita un número vigente, para retirarlo no', async () => {
+    await sembrarNegocio();
+    const d = await json(crear({ full_name: 'Cliente' }));
+    expect((await editar(d.id, { wa_consentimiento: true })).status).toBe(400);
+    expect((await editar(d.id, { wa_consentimiento: false })).status).toBe(200);
+    const telefono = '+573001234567';
+    await editar(d.id, { whatsapp_phone: telefono });
+    expect((await json(editar(d.id, { wa_consentimiento: true }))).wa_consent_at).toBeTypeOf('number');
+    expect((await editar(d.id, { whatsapp_phone: null, wa_consentimiento: true })).status).toBe(400);
+    expect((await json(api(`/api/deudores/${d.id}`))).whatsapp_phone).toBe(telefono);
+    expect((await json(editar(d.id, { whatsapp_phone: null }))).wa_consent_at).toBeNull();
+  });
+
   test('un negocio no ve, ni edita, ni lista los deudores de otro', async () => {
     await sembrarNegocio('uid_1');
     await sembrarNegocio('uid_2');

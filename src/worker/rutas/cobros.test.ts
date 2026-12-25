@@ -86,7 +86,7 @@ describe('cobrar', () => {
     await sembrarNegocio();
     const alDia = await json(post('/api/deudores', { full_name: 'Al día', whatsapp_phone: '+573001234567', wa_consentimiento: true }));
     expect(await json(cobrar(alDia.id))).toEqual({ error: 'sin_saldo' });
-    const sinTelefono = await deudorCobrable({ whatsapp_phone: null });
+    const sinTelefono = await deudorCobrable({ whatsapp_phone: null, wa_consentimiento: false });
     expect(await json(cobrar(sinTelefono))).toEqual({ error: 'sin_telefono' });
     const id = await deudorCobrable({ full_name: 'Otro' });
     expect((await cobrar(id, 'AMENAZA')).status).toBe(400);

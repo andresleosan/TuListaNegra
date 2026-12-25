@@ -93,7 +93,7 @@ describe('bloqueos: 409, sin enviar, sin gastar cuota y sin fila en whatsapp_mes
     const alDia = await json(post('/api/deudores', { full_name: 'Al día', whatsapp_phone: TELEFONO, wa_consentimiento: true }));
     const r1 = await enviar(alDia.id);
     expect([r1.status, await r1.json()]).toEqual([409, { error: 'sin_saldo' }]);
-    const sinTelefono = await deudorCobrable({ whatsapp_phone: null });
+    const sinTelefono = await deudorCobrable({ whatsapp_phone: null, wa_consentimiento: false });
     const r2 = await enviar(sinTelefono);
     expect([r2.status, await r2.json()]).toEqual([409, { error: 'sin_telefono' }]);
     await nadaPaso(sinTelefono);
@@ -367,7 +367,7 @@ describe('cobro masivo (WAP-07): POST /api/cobros-bot/lote', () => {
     const deBaja = await deudorCobrable();
     await post(`/api/deudores/${deBaja}`, { wa_baja: true }, 'uid_1', 'PATCH');
     const alDia = (await json(post('/api/deudores', { full_name: 'Al día', whatsapp_phone: TELEFONO, wa_consentimiento: true }))).id as string;
-    const sinTelefono = await deudorCobrable({ whatsapp_phone: null });
+    const sinTelefono = await deudorCobrable({ whatsapp_phone: null, wa_consentimiento: false });
     const cobradoHoy = await deudorCobrable();
     expect((await enviar(cobradoHoy)).status).toBe(200);
     const haceTresDias = await deudorCobrable();
