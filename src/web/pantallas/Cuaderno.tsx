@@ -484,7 +484,7 @@ function PasoFoto({ alSubir }: { alSubir: (s: Subida) => void }) {
           type="file"
           accept={TIPOS.join(',')}
           etiqueta="Foto de una página del cuaderno"
-          ayuda="JPG, PNG o WebP de máximo 2 MB. Con buena luz y la página completa."
+          ayuda="JPG, PNG o WebP de máximo 2 MB. Recorta la foto para dejar solo los nombres y saldos necesarios."
           onChange={(e) => {
             const nuevo = e.target.files?.[0] ?? null;
             setArchivo(nuevo);
@@ -492,7 +492,11 @@ function PasoFoto({ alSubir }: { alSubir: (s: Subida) => void }) {
           }}
           error={error}
         />
-        <Boton type="submit" disabled={enviando}>
+        <p className="cua__nota" id="cua-privacidad">
+          Al subir la foto, podemos enviar la imagen completa a <strong>DeepSeek</strong> para leer nombres y saldos.
+          La guardamos aunque falle la lectura o no importes nada. También puedes anotar a mano desde el <Enlace a="/">mostrador</Enlace> sin subir fotos.
+        </p>
+        <Boton type="submit" disabled={enviando} aria-describedby="cua-privacidad">
           {enviando ? 'Subiendo…' : 'Subir foto'}
         </Boton>
       </form>

@@ -214,6 +214,10 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
                 </Aviso>
               ) : (
                 <>
+                  <p className="sus__nota" id="sus-privacidad">
+                    Al subir la captura, <strong>DeepSeek</strong> puede recibir la imagen completa para leer el monto y la referencia.
+                    La guardamos aunque falle la lectura. Una persona revisa el pago.
+                  </p>
                   <p>
                     {elegido ? (
                       <>
@@ -259,7 +263,7 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
                   type="file"
                   accept={TIPOS.join(',')}
                   etiqueta="Foto o captura del pago"
-                  ayuda="JPG, PNG o WebP de máximo 2 MB. Que se vean el monto y la fecha."
+                  ayuda="JPG, PNG o WebP de máximo 2 MB. Oculta saldos y datos ajenos al pago. Deja visibles el monto, la fecha y la referencia."
                   onChange={(e) => {
                     const nuevo = e.target.files?.[0] ?? null;
                     setArchivo(nuevo);
@@ -274,7 +278,7 @@ export function Suscripcion({ negocio, alCambiar }: { negocio: Negocio; alCambia
                       : 'Al enviarla te desbloqueamos 24 horas para seguir anotando mientras la revisamos.'}
                   </p>
                 )}
-                <Boton type="submit" disabled={enviando}>
+                <Boton type="submit" disabled={enviando} aria-describedby="sus-privacidad">
                   {enviando ? 'Enviando…' : 'Enviar captura'}
                 </Boton>
               </section>

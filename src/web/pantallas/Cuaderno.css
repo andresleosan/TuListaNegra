@@ -26,7 +26,8 @@
   gap: var(--esp-4);
 }
 
-.cua__subir > .campo {
+.cua__subir > .campo,
+.cua__subir > .cua__nota {
   width: 100%;
   max-width: 32rem;
 }

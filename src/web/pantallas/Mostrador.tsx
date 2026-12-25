@@ -640,7 +640,7 @@ function Sarin({ deudores, alAnotar, alBuscar }: { deudores: DeudorResumen[]; al
       <form className="mostrador__sarin-form" onSubmit={enviar} noValidate>
         <Campo
           etiqueta="Dile a Sarin"
-          ayuda="Por ejemplo: «abónale veinte mil a don Carlos el del taller». Para hablar, toca el micrófono de tu teclado."
+          ayuda="Escribe o dicta con el teclado «abónale veinte mil a don Carlos el del taller». Al enviar, DeepSeek puede leer tu frase con nombres y montos. Omite teléfonos y documentos."
           autoComplete="off"
           enterKeyHint="send"
           maxLength={300}
@@ -656,7 +656,7 @@ function Sarin({ deudores, alAnotar, alBuscar }: { deudores: DeudorResumen[]; al
         </Boton>
       </form>
       {respuesta}
-      <p className="mostrador__nota">Sarin te muestra lo que entendió. Nada se anota hasta que tú lo confirmes.</p>
+      <p className="mostrador__nota">Nada se anota hasta que tú lo confirmes. Para anotar sin IA, usa Fiar o Abonar.</p>
     </section>
   );
 }
@@ -773,6 +773,9 @@ function NuevoDeudor({ inicial, alCrear, alCancelar }: { inicial: string; alCrea
     <Tarjeta>
       <form className="mostrador__nuevo" onSubmit={enviar} noValidate>
         <h2>Nuevo deudor</h2>
+        <p className="mostrador__nota">
+          Explica al cliente que guardarás sus datos para llevar la cuenta de sus fiados y abonos. Anota solo lo necesario y conserva el permiso que corresponda.
+        </p>
         <Campo
           id="mostrador-nombre"
           etiqueta="Nombre o apodo"
