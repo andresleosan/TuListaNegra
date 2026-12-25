@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExtern
 import { api, ErrorApi, type Negocio, type NegocioSuspendido } from './api';
 import { borrarCartera, guardarNegocio, negocioGuardado } from './cartera';
 import { Alta } from './pantallas/Alta';
+import { Consola, FalloDeCarga } from './pantallas/CargaInicial';
 import { Esqueleto } from './pantallas/Esqueleto';
 import { Hoja } from './pantallas/Hoja';
 import { Ingreso } from './pantallas/Ingreso';
@@ -15,9 +16,6 @@ import { Boton } from './ui/Boton';
 // `import.meta.env.DEV` es `false`, la condición se elimina y la muestra no entra en el bundle.
 const Muestra =
   import.meta.env.DEV && location.pathname === '/__muestra' ? lazy(() => import('./Muestra')) : null;
-
-// La consola va en su propio trozo: un tendero nunca la descarga.
-const Consola = lazy(() => import('./pantallas/consola/Consola'));
 
 export function App() {
   const ruta = useRuta();
@@ -36,12 +34,13 @@ export function App() {
 /** Sin sesión → ingreso. Con sesión → la tienda de esa cuenta. */
 function Sesion() {
   // `undefined` mientras carga; `null` si el ingreso aún no está configurado.
-  const [proveedor, setProveedor] = useState<ProveedorSesion | null>();
+  const [proveedor, setProveedor] = useState<ProveedorSesion | null | 'error'>();
   useEffect(() => {
-    cargarProveedor().then(setProveedor, () => setProveedor(null));
+    cargarProveedor().then(setProveedor, () => setProveedor('error'));
   }, []);
 
   if (proveedor === undefined) return <Hoja cargando />;
+  if (proveedor === 'error') return <FalloDeCarga titulo="No pudimos cargar el ingreso" />;
   if (proveedor === null) return <Ingreso proveedor={null} />;
   return <ConProveedor proveedor={proveedor} />;
 }
