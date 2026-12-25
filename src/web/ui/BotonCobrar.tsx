@@ -136,8 +136,11 @@ export function BotonCobrar({ negocio, deudor, alCobrar }: Props) {
             <p className="cobrar__etiqueta">Así le llega</p>
             <p data-testid="mensaje-cobro">{texto}</p>
           </div>
+          <p className="cobrar__nota" id={`aviso-cobro-${deudor.id}`}>
+            Al abrir el enlace, WhatsApp recibe el número y el mensaje con nombre y saldo, incluso antes de enviarlo. Revisa el número y confirma que tienes permiso.
+          </p>
           <div className="cobrar__botones">
-            <Boton onClick={cobrar} disabled={enviando !== null}>
+            <Boton aria-describedby={`aviso-cobro-${deudor.id}`} onClick={cobrar} disabled={enviando !== null}>
               {enviando === 'enlace' ? 'Preparando…' : 'Abrir WhatsApp'}
             </Boton>
             {negocio.permisos.ia && (negocio.bot_whatsapp_activo || negocio.bot_whatsapp_simulado) && (

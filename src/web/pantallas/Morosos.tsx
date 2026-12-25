@@ -235,6 +235,7 @@ function CobroMasivo({ negocio, morosos, elegidos, alElegir, children }: {
         {confirmando && (
           <>
             <Aviso titulo={`Vas a enviar ${n} ${n === 1 ? 'cobro' : 'cobros'} por el bot; gasta hasta ${n} de tu cuota`}>
+              <p id="morosos-aviso-envio">Revisa los permisos. En un envío real, WhatsApp recibe el número y un mensaje individual con el nombre y saldo de cada cliente.</p>
               <p>
                 Te quedan {restantes} de {negocio.limites.cobros} cobros por bot.
                 {n > restantes && ` Solo alcanzan para ${restantes}: los demás quedarán fuera por falta de cupo.`}
@@ -250,7 +251,7 @@ function CobroMasivo({ negocio, morosos, elegidos, alElegir, children }: {
               </div>
             )}
             <div className="morosos__botones">
-              <Boton onClick={enviar} disabled={enviando}>
+              <Boton aria-describedby="morosos-aviso-envio" onClick={enviar} disabled={enviando}>
                 {enviando ? 'Enviando…'
                   : partido ? (partido.total - partido.hechos === 1 ? 'Seguir con el que falta' : `Seguir con los ${partido.total - partido.hechos} que faltan`)
                   : `Sí, enviar ${n} ${n === 1 ? 'cobro' : 'cobros'}`}

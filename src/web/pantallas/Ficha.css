@@ -18,6 +18,10 @@
   gap: var(--esp-4);
 }
 
+.ficha__nota {
+  font-size: var(--texto-s);
+}
+
 .ficha__volver {
   display: inline-flex;
   align-items: center;

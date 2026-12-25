@@ -130,8 +130,11 @@ function Recibo({ negocio, deudor, movimiento, alCerrar }: { negocio: Negocio; d
           </p>
         )}
       </div>
+      <p id="ficha-aviso-recibo" className="ficha__nota">
+        Comparte el recibo solo con su titular. Si se abre WhatsApp, la aplicación recibe el código y los montos antes de que envíes el mensaje.
+      </p>
       <div className="ficha__botones">
-        <Boton onClick={() => compartir(textoRecibo(negocio.name, deudor.unique_code, movimiento, negocio.payment_methods_info))}>Compartir recibo</Boton>
+        <Boton aria-describedby="ficha-aviso-recibo" onClick={() => compartir(textoRecibo(negocio.name, deudor.unique_code, movimiento, negocio.payment_methods_info))}>Compartir recibo</Boton>
         <Boton variante="secundaria" onClick={alCerrar}>
           Cerrar recibo
         </Boton>
@@ -211,6 +214,7 @@ function Editar({ deudor, paisPorDefecto, alGuardar, alCancelar }: { deudor: Deu
 
   return (
     <form className="ficha__formulario" onSubmit={guardar} noValidate>
+      <p className="ficha__nota">Anota solo lo necesario para llevar la cuenta de fiados y abonos. Explica los cambios al cliente y conserva su autorización cuando corresponda.</p>
       <Campo id="ficha-full_name" etiqueta="Nombre o apodo" maxLength={80} autoCapitalize="words" value={f.full_name} onChange={(e) => cambiar('full_name', e.target.value)} error={errores.full_name} />
       <Campo
         id="ficha-alias_reference"
@@ -224,7 +228,7 @@ function Editar({ deudor, paisPorDefecto, alGuardar, alCancelar }: { deudor: Deu
       <CampoTelefono
         id="ficha-whatsapp_phone"
         etiqueta="WhatsApp (opcional)"
-        ayuda="Para cobrarle por WhatsApp."
+        ayuda="Guardar el número no da permiso para cobrarle por WhatsApp."
         pais={f.pais}
         alCambiarPais={(pais) => cambiar('pais', pais)}
         value={f.whatsapp_phone}
@@ -541,16 +545,19 @@ export function Ficha({ negocio, id }: { negocio: Negocio; id: string }) {
                 <>
                   <p>Autorizó que le escribas por WhatsApp el {fechaDia(deudor.wa_consent_at)}.</p>
                   {escribir && (
-                    <Boton variante="secundaria" disabled={enviando} onClick={() => cambiar({ wa_consentimiento: false })}>
-                      Quitar autorización
-                    </Boton>
+                    <>
+                      <p id="ficha-aviso-retiro" className="ficha__nota">Si responde SALIR o pide que no le escribas más, deja de contactarlo por WhatsApp, guarda su solicitud y quita aquí la autorización.</p>
+                      <Boton variante="secundaria" aria-describedby="ficha-aviso-retiro" disabled={enviando} onClick={() => cambiar({ wa_consentimiento: false })}>
+                        Quitar autorización
+                      </Boton>
+                    </>
                   )}
                 </>
               ) : (
                 <>
-                  <p>No ha autorizado mensajes por WhatsApp. Pregúntale primero; si dice que sí, regístralo aquí.</p>
+                  <p id="ficha-aviso-permiso">WhatsApp es opcional. Registra el permiso solo si el cliente aceptó recibir cobros en ese número. Conserva la prueba de su autorización.</p>
                   {escribir && (
-                    <Boton variante="secundaria" disabled={enviando} onClick={() => cambiar({ wa_consentimiento: true })}>
+                    <Boton variante="secundaria" aria-describedby="ficha-aviso-permiso" disabled={enviando} onClick={() => cambiar({ wa_consentimiento: true })}>
                       Registrar que autorizó
                     </Boton>
                   )}
