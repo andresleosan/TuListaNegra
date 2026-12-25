@@ -13,18 +13,21 @@ test('avisos al registrar datos y antes de compartir cobros o recibos', async ({
   const uid = uidDe(clave);
   const d = await apiComo(page, uid, '/deudores', {
     metodo: 'POST',
-    cuerpo: { full_name: 'Cliente de prueba', whatsapp_phone: `+57310${SUFIJO}`, promised_payment_date: Date.now() - 5 * 86_400_000 },
+    cuerpo: { full_name: 'Cliente de prueba', promised_payment_date: Date.now() - 5 * 86_400_000 },
   });
   await apiComo(page, uid, `/deudores/${d.id}/movimientos`, {
     metodo: 'POST',
     cuerpo: { request_id: uid, type: 'FIADO', amount_cop: 5000 },
   });
   await page.goto(`/deudor/${d.id}`);
+  await expect(page.getByText(/Añade primero su WhatsApp en «Editar datos»/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Registrar que autorizó' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Editar datos' }).click();
   await expect(page.getByText(/Anota solo lo necesario para llevar la cuenta/)).toBeVisible();
   await expect(page.getByLabel('WhatsApp (opcional)')).toHaveAccessibleDescription(/no da permiso/);
   await sinDesborde(page);
-  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByLabel('WhatsApp (opcional)').fill(`310${SUFIJO}`);
+  await page.getByRole('button', { name: 'Guardar datos' }).click();
 
   await expect(page.getByRole('button', { name: 'Registrar que autorizó' })).toHaveAccessibleDescription(/Conserva la prueba/);
   await page.getByRole('button', { name: 'Registrar que autorizó' }).click();

@@ -553,6 +553,8 @@ export function Ficha({ negocio, id }: { negocio: Negocio; id: string }) {
                     </>
                   )}
                 </>
+              ) : !deudor.whatsapp_phone ? (
+                <p>El número es opcional. {escribir && 'Añade primero su WhatsApp en «Editar datos» para registrar el permiso de cobro.'}</p>
               ) : (
                 <>
                   <p id="ficha-aviso-permiso">WhatsApp es opcional. Registra el permiso solo si el cliente aceptó recibir cobros en ese número. Conserva la prueba de su autorización.</p>
