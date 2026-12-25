@@ -50,25 +50,25 @@ function ConProveedor({ proveedor }: { proveedor: ProveedorSesion }) {
   const usuario = useSyncExternalStore(proveedor.suscribir, proveedor.usuario);
   const ruta = useRuta();
   if (!usuario) return <Ingreso proveedor={proveedor} />;
+  // Una misma cuenta puede pasar de su tienda a la consola con la cartera aún guardada.
+  const salir = () => void borrarCartera().finally(() => proveedor.salir());
   if (ruta === '/superadmin' || ruta.startsWith('/superadmin/')) {
     return (
       <Suspense fallback={<Hoja cargando />}>
-        <Consola key={usuario.uid} alSalir={() => void proveedor.salir()} />
+        <Consola key={usuario.uid} alSalir={salir} />
       </Suspense>
     );
   }
   // `key`: al salir o cambiar de cuenta se desmonta todo y no queda en memoria nada de la tienda anterior.
-  return <Tienda key={usuario.uid} proveedor={proveedor} />;
+  return <Tienda key={usuario.uid} correo={usuario.email} alSalir={salir} />;
 }
 
 type Carga = { tipo: 'cargando' } | { tipo: 'sin_negocio' } | { tipo: 'error'; error: ErrorApi } | { tipo: 'lista'; negocio: Negocio | NegocioSuspendido };
 
 /** Con sesión: sin negocio → alta; con negocio → la app; suspendido → solo el aviso. */
-function Tienda({ proveedor }: { proveedor: ProveedorSesion }) {
+function Tienda({ correo, alSalir: salir }: { correo: string | null; alSalir: () => void }) {
   const [carga, setCarga] = useState<Carga>({ tipo: 'cargando' });
   const [esSuperadmin, setEsSuperadmin] = useState(false);
-  // Al salir no queda en este navegador nada de la tienda.
-  const salir = () => void borrarCartera().finally(() => proveedor.salir());
 
   useEffect(() => {
     api<{ es_superadmin: boolean }>('/sesion').then((s) => setEsSuperadmin(s.es_superadmin), () => {});
@@ -111,7 +111,7 @@ function Tienda({ proveedor }: { proveedor: ProveedorSesion }) {
   useEffect(cargar, [cargar]);
 
   if (carga.tipo === 'cargando') return <Hoja cargando />;
-  if (carga.tipo === 'sin_negocio') return <Alta correo={proveedor.usuario()?.email ?? null} alCrear={(negocio) => setCarga({ tipo: 'lista', negocio })} alRecargar={cargar} alSalir={salir} esSuperadmin={esSuperadmin} />;
+  if (carga.tipo === 'sin_negocio') return <Alta correo={correo} alCrear={(negocio) => setCarga({ tipo: 'lista', negocio })} alRecargar={cargar} alSalir={salir} esSuperadmin={esSuperadmin} />;
   if (carga.tipo === 'error') {
     return (
       <Hoja alSalir={salir}>

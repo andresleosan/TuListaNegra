@@ -1,7 +1,7 @@
 // MOS-05: PWA instalable. Manifest e iconos, service worker activo tras la primera carga, abrir sin red y buscar
 // en la copia local; al salir no queda ni la copia ni el negocio guardado.
 import { expect, type Page, test } from '@playwright/test';
-import { apiComo, captura, sinDesborde, tiendaNueva, tokenComo, uidDe } from './ayudas';
+import { apiComo, captura, entrar, esperarMostrador, llenarAlta, sinDesborde, SUFIJO, tiendaNueva, tokenComo, uidDe } from './ayudas';
 
 const lista = (pagina: Page) => pagina.getByRole('list', { name: 'Deudores' });
 const nombresDeBases = (pagina: Page) => pagina.evaluate(async () => (await indexedDB.databases()).map((b) => b.name));
@@ -23,6 +23,20 @@ const copiaLocal = (pagina: Page) =>
         };
       }),
   );
+
+test('pwa: salir desde la consola borra la copia de la tienda del superadministrador', async ({ page }, info) => {
+  const uid = uidDe(`pwa_admin_${info.project.name}`);
+  await entrar(page, 'admin@ejemplo.test', uid);
+  await llenarAlta(page, 'Tienda de prueba', (info.project.name === 'movil-360' ? '395' : '396') + SUFIJO);
+  await esperarMostrador(page);
+  await expect.poll(() => copiaLocal(page)).toEqual({ actual: uid, negocio: uid });
+
+  await page.goto('/superadmin');
+  await expect(page.getByRole('heading', { name: 'Pagos por revisar', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await expect(page.getByRole('heading', { name: 'Simulador local de ingreso (solo desarrollo)' })).toBeVisible();
+  await expect.poll(() => nombresDeBases(page)).not.toContain('tln-cartera');
+});
 
 test('pwa: manifest, service worker, abre sin red y busca; salir borra la copia', async ({ page, context }, info) => {
   const ancho = page.viewportSize()!.width;
