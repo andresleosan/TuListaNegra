@@ -2,6 +2,7 @@
 
 Lo más nuevo arriba: fecha · código · qué cambió para el tendero o el superadministrador · progreso antes → después.
 
+- 2026-12-25 · WAP-08 · El superadministrador puede enviar un único saludo privado al número autorizado con el bot apagado. · 37 → 37 de 39
 - 2026-12-25 · WAP-08 · El Worker omite los parámetros de las URL en los registros y las trazas para proteger el token al verificar el webhook. · 37 → 37 de 39
 - 2026-12-25 · SUS-01, SUP-02 y WAP-08 · El dueño prepara su Nequi personal y el tendero puede copiar el celular y revisar el importe de cada pase. Puente guía la prueba desde Meta y permite preparar la verificación sin encender el bot. · 37 → 37 de 39
 - 2026-12-25 · SUS-01, SUP-02 y WhatsApp · La consola prepara la cuenta de recaudo y muestra qué falta para conectar Meta. Sin cuenta válida se bloquean las capturas. Verificar la URL no activa el bot y los cobros automáticos quedan solo en el simulador. · 37 → 37 de 39

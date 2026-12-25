@@ -77,3 +77,39 @@ test('prueba desde Meta y preparación del webhook con el bot apagado', async ({
   await expect(crear).toHaveCount(0);
   await expect(page.getByText('Recepción apagada')).toBeVisible();
 });
+
+test('saludo privado sin elegir destinatario ni reintentar', async ({ page }) => {
+  await entrar(page, 'admin@ejemplo.test', uidDe('saludo-' + page.viewportSize()!.width));
+  await expect(page.getByRole('heading', { name: 'Crea tu tienda' })).toBeVisible();
+  await page.route('**/api/superadmin/puente', async (r) => {
+    const res = await r.fetch();
+    const d = await res.json();
+    await r.fulfill({ response: res, json: { ...d, salud: 'sin_configurar',
+      configuracion: { ...d.configuracion, simulador: false, envio_real: false, saludo_privado: true } } });
+  });
+  let intentos = 0;
+  await page.route('**/api/superadmin/puente/saludo', async (r) => {
+    expect(r.request().method()).toBe('POST');
+    expect(r.request().postDataJSON()).toEqual({});
+    if (++intentos === 1) await r.fulfill({ json: { resultado: 'enviada', simulado: false, en: Date.now() } });
+    else await r.fulfill({ status: 409, json: { error: 'saludo_utilizado' } });
+  });
+  await page.goto('/superadmin/puente');
+  const tarjeta = page.getByRole('region', { name: 'Prueba privada desde TuListaNegra' });
+  const boton = tarjeta.getByRole('button', { name: 'Enviar saludo privado' });
+  await expect(boton).toBeEnabled();
+  await expect(tarjeta.locator('input')).toHaveCount(0);
+  await expect(page.getByText('Prueba con el número de Meta')).toHaveCount(0);
+  await expect(page.getByText('Envíos desde la app')).toHaveCount(0);
+  await boton.click();
+  await expect(tarjeta).toContainText('Meta aceptó el saludo');
+  await page.getByRole('button', { name: 'Actualizar' }).click();
+  await expect(boton).toBeDisabled();
+  expect(intentos).toBe(1);
+  await page.reload();
+  await boton.click();
+  await expect(tarjeta).toContainText('Ya se intentó enviar el saludo privado');
+  await expect(boton).toBeDisabled();
+  expect(intentos).toBe(2);
+  await sinDesborde(page);
+});

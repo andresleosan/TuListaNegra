@@ -17,7 +17,7 @@
     "superadmin"
   ],
   "criterio": "Muestra la salud del webhook y el último evento; el envío de prueba solo va al superadministrador.",
-  "hecho": "Consola → pestaña «Puente»: GET /api/superadmin/puente con la salud del webhook (sin_configurar / atencion / sin_eventos / ok, explicada en texto), presencia y formato de los valores en Cloudflare sin exponer su contenido, último evento firmado, último envío y cuentas de 24 h, sin secretos, teléfonos, textos ni ids. POST /api/superadmin/puente/prueba envía una plantilla de prueba SOLO al teléfono verificado de la tienda del propio superadministrador (por su uid de sesión; el cuerpo se ignora), una por minuto y 10 al día. Con el bot apagado la consola guía la prueba de Meta. Permite copiar la URL y, si falta el token de verificación, prepararlo localmente sin guardarlo ni remitirlo al servidor. El Worker omite los parámetros de las URL en sus registros y trazas para proteger el reto de verificación de Meta.",
+  "hecho": "Consola → pestaña «Puente»: GET /api/superadmin/puente con la salud del webhook (sin_configurar / atencion / sin_eventos / ok, explicada en texto), presencia y formato de los valores en Cloudflare sin exponer su contenido, último evento firmado, último envío y cuentas de 24 h, sin secretos, teléfonos, textos ni ids. POST /api/superadmin/puente/prueba envía una plantilla de prueba SOLO al teléfono verificado de la tienda del propio superadministrador (por su uid de sesión; el cuerpo se ignora), una por minuto y 10 al día. Con el bot apagado la consola guía la prueba de Meta. Permite copiar la URL y, si falta el token de verificación, prepararlo localmente sin guardarlo ni remitirlo al servidor. El Worker omite los parámetros de las URL en sus registros y trazas para proteger el reto de verificación de Meta. En Puente, el superadministrador puede probar hello_world una sola vez con el bot apagado. WHATSAPP_PRIVATE_GREETING es un secreto temporal con la línea de prueba y un único destino, que se retira después del intento.",
   "falta": "",
   "externalBlocker": "",
   "nextStep": "",
@@ -27,7 +27,8 @@
     "2026-11-14: verificado: pnpm test (1097 pruebas), pnpm typecheck, pnpm build, pnpm check:release y e2e completo en base nueva (26 pasan, 2 saltadas por diseño). No comprobado contra Meta real.",
     "2026-12-25 · Puente distingue la recepción apagada del alta de la URL. Indica el destino de la verificación, los campos por revisar y la URL del webhook. Las pruebas de estado no hacen solicitudes externas ni revelan secretos. No se verificó una cuenta real de Meta.",
     "2026-12-25 · Por decisión del dueño el remitente inicial será el número de prueba de Meta. e2e/meta-prueba.spec.ts a 360 y 1280 px comprobó el enlace al panel, copia automática y manual, ocultación al reintentar, borrado, recarga y ausencia de envíos. La prueba real, la carga del secreto y la verificación en Meta corresponden al dueño.",
-    "2026-12-25 · El dueño pidió configurar Cloudflare y Meta. check:release falló al comprobar la versión anterior sin redact_query_string. Con la nueva configuración pasaron 1.226 pruebas, tipos, compilación y la validación de publicación. No cambia el envío ni la recepción."
+    "2026-12-25 · El dueño pidió configurar Cloudflare y Meta. check:release falló al comprobar la versión anterior sin redact_query_string. Con la nueva configuración pasaron 1.226 pruebas, tipos, compilación y la validación de publicación. No cambia el envío ni la recepción.",
+    "2026-12-25 · Prueba privada con reserva única en D1. Se ignoran destinatario y plantilla del cliente y se guarda un marcador en lugar del teléfono. El intento se consume incluso ante un error de red."
   ],
   "actualizado": "2026-12-25"
 }

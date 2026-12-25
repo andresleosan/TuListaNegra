@@ -1,5 +1,6 @@
 // `MetaCloudGateway` (contrato-sarin.md, variante A, decidida por el dueño): número propio contra la WhatsApp Cloud API.
-// Solo se usa con WHATSAPP_SEND_READY = "1". Misma semántica que el simulador (catálogo local, ventana de 24 h,
+// El bot exige WHATSAPP_SEND_READY = "1". La única excepción es el saludo privado con el bot apagado.
+// Misma semántica que el simulador (catálogo local, ventana de 24 h,
 // idempotencia por requestId, bandeja en `whatsapp_messages`); la diferencia es que, al final, sí llama a Meta.
 // Nunca se registran tokens, cuerpos ni teléfonos: como mucho el estado HTTP y el código numérico de error de Meta.
 import { and, desc, eq } from 'drizzle-orm';
@@ -60,6 +61,17 @@ function revisarMeta(env: Env) {
 
 /** Comprobaciones de formato y presencia sin red, sin registrar fallos ni devolver credenciales. */
 export const metaConfigurada = (env: Env) => revisarMeta(env).problemas.length === 0;
+
+const SALUDO_ID = 'saludo-privado:hello_world:v1';
+function destinoSaludo(env: Env) {
+  if (env.WHATSAPP_SEND_READY !== '0' || env.TEST_WHATSAPP_SIMULADO === '1' || !metaConfigurada(env)) return null;
+  const par = /^([0-9]{6,32}):(\+573[0-9]{9})$/.exec(env.WHATSAPP_PRIVATE_GREETING ?? '');
+  return par && par[1] === env.WHATSAPP_PHONE_NUMBER_ID?.trim() ? par[2]! : null;
+}
+
+export async function saludoDisponible(env: Env) {
+  return !!destinoSaludo(env) && !(await env.DB.prepare('SELECT 1 FROM whatsapp_messages WHERE request_id = ?1').bind(SALUDO_ID).first());
+}
 export const estadoCredencialesMeta = (env: Env) => revisarMeta(env).estado;
 
 export function configuracionMeta(env: Env): Configuracion {
@@ -134,6 +146,20 @@ async function leerConTope(respuesta: Response, tope: number): Promise<ArrayBuff
 }
 
 export class MetaCloudGateway implements SarinGateway {
+  static async saludoPrivado(env: Env, ahora: number) {
+    const to = destinoSaludo(env);
+    if (!to) return { error: 'bot_apagado' } as const;
+    const gateway = new MetaCloudGateway(env, () => ahora);
+    const r = await gateway.enviar({ to, requestId: SALUDO_ID }, null, {
+      kind: 'template', template: 'hello_world', content_json: JSON.stringify({ language: 'en_US', variables: [] }),
+    }, { type: 'template', template: { name: 'hello_world', language: { code: 'en_US' } } }, true);
+    if (!r) return { error: 'saludo_utilizado' } as const;
+    return {
+      resultado: r.status === 'accepted' ? 'enviada' : r.status === 'rejected' ? 'rechazada' : 'sin_confirmar',
+      simulado: false, en: ahora, ...(r.status === 'rejected' ? { codigo: r.code } : {}),
+    };
+  }
+
   private readonly config: Configuracion;
 
   /** Lanza `WhatsappSinConfigurar` si falta algo o hay un secreto de desarrollo. `ahora` y `negocio`, como el simulador. */
@@ -226,15 +252,19 @@ export class MetaCloudGateway implements SarinGateway {
    * chocan en el índice único y solo una sale a la red; si el Worker muere a mitad, la fila dice lo que pasó (ambiguo).
    * Un `requestId` ya usado devuelve lo de la primera vez sin llamar a Meta. Nada se reintenta solo.
    */
-  private async enviar(input: SendBase, rechazo: CodigoRechazo | null, envio: Envio, mensaje: object): Promise<SendResult> {
+  private enviar(input: SendBase, rechazo: CodigoRechazo | null, envio: Envio, mensaje: object): Promise<SendResult>;
+  private enviar(input: SendBase, rechazo: CodigoRechazo | null, envio: Envio, mensaje: object, unico: true): Promise<SendResult | null>;
+  private async enviar(input: SendBase, rechazo: CodigoRechazo | null, envio: Envio, mensaje: object, unico = false): Promise<SendResult | null> {
     const db = bd(this.env);
     const ahora = this.ahora();
     if (!rechazo && !E164.test(input.to)) rechazo = 'OTHER';
     const [nueva] = await db.insert(wa).values({
-      ...envio, id: nuevoId('wam', ahora), direction: 'SALIENTE', request_id: input.requestId, phone: input.to,
+      ...envio, id: nuevoId('wam', ahora), direction: 'SALIENTE', request_id: input.requestId, phone: unico ? 'privado' : input.to,
       phone_number_id: this.config.WHATSAPP_PHONE_NUMBER_ID, business_id: this.negocio, wa_message_id: null,
       status: rechazo ? 'rejected' : 'unknown', error_code: rechazo, callback_data: input.callbackData ?? null, occurred_at: ahora, created_at: ahora,
     }).onConflictDoNothing({ target: wa.request_id }).returning();
+    // El índice único reserva el intento antes de llamar a Meta, incluso si después falla la red.
+    if (!nueva && unico) return null;
     if (!nueva) return resultadoDe((await db.select().from(wa).where(eq(wa.request_id, input.requestId)).get())!);
     if (rechazo) return resultadoDe(nueva);
 
@@ -258,6 +288,7 @@ export class MetaCloudGateway implements SarinGateway {
     try {
       respuesta = await fetch(`${GRAPH}/${this.config.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
         method: 'POST',
+        redirect: 'manual',
         headers: { Authorization: `Bearer ${this.config.WHATSAPP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(cuerpo),
         signal: AbortSignal.timeout(ENVIO_TIMEOUT_MS),

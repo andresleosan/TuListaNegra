@@ -15,7 +15,7 @@
 // 4. `ok`: hubo eventos firmados en las últimas 24 h y nada de lo anterior.
 import type { ESTADOS_WA } from '../db/schema';
 import { gatewayPara, tokenDeAltaMeta } from './index';
-import { estadoCredencialesMeta } from './meta-gateway';
+import { estadoCredencialesMeta, saludoDisponible } from './meta-gateway';
 import { telefonoPublico } from './telefono-publico';
 import { PREFIJO_DEV } from './simulado';
 import type { NombrePlantilla } from './tipos';
@@ -73,6 +73,7 @@ export async function estadoPuente(env: Env, ahora: number) {
       : (t.ultimo_estado ?? 0) > (t.ultimo_entrante ?? 0) ? { en: t.ultimo_estado!, tipo: 'estado' as const }
       : { en: t.ultimo_entrante!, tipo: 'mensaje' as const };
   const configuracion = {
+    ...((await saludoDisponible(env)) ? { saludo_privado: true } : {}),
     envio_real: env.WHATSAPP_SEND_READY === '1',
     simulador: env.WHATSAPP_SEND_READY !== '1' && env.TEST_WHATSAPP_SIMULADO === '1',
     secreto_app: puesto(env, env.WHATSAPP_APP_SECRET),

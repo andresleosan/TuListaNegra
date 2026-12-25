@@ -12,6 +12,7 @@ import { DIA } from '../planes';
 import { aprobarPago, rechazarPago, type ResultadoRevision } from '../revision';
 import { requiereSuperadmin } from '../superadmin';
 import { cuerpo } from '../validar';
+import { MetaCloudGateway } from '../whatsapp/meta-gateway';
 import { enviarPrueba, estadoPuente } from '../whatsapp/puente';
 
 export const superadmin = new Hono<AppEnv>();
@@ -158,6 +159,11 @@ superadmin.post('/negocios/:id/:accion', async (c) => {
 superadmin.get('/indicadores', async (c) => c.json(await indicadores(c.env)));
 
 // --- Puente de WhatsApp (WAP-08): salud, último evento firmado y prueba al teléfono verificado propio ---
+
+superadmin.post('/puente/saludo', async (c) => {
+  const r = await MetaCloudGateway.saludoPrivado(c.env, Date.now());
+  return c.json(r, 'error' in r ? 409 : 200);
+});
 
 superadmin.get('/puente', async (c) => c.json(await estadoPuente(c.env, Date.now())));
 

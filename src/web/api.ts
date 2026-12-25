@@ -126,7 +126,7 @@ export type EstadoWa = 'accepted' | 'rejected' | 'unknown' | 'sent' | 'delivered
 export type EstadoPuente = {
   salud: 'sin_configurar' | 'atencion' | 'sin_eventos' | 'ok';
   /** `envio_real`: WHATSAPP_SEND_READY encendido. Secreto y token: puestos y válidos para el gateway actual. */
-  configuracion: { envio_real: boolean; simulador: boolean; secreto_app: boolean; token_verificacion: boolean };
+  configuracion: { envio_real: boolean; simulador: boolean; saludo_privado?: boolean; secreto_app: boolean; token_verificacion: boolean };
   /** Comprobación local de Cloudflare, sin incluir valores. */
   meta: {
     alta_disponible: boolean;

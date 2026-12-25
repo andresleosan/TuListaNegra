@@ -15,6 +15,7 @@ declare namespace Cloudflare {
     WHATSAPP_VERIFY_TOKEN?: string;
     /** Secreto: token del número en la Cloud API de Meta (variante A). Solo se usa con WHATSAPP_SEND_READY = "1"; nunca en `vars`. */
     WHATSAPP_ACCESS_TOKEN?: string;
+    WHATSAPP_PRIVATE_GREETING?: string;
     /** Id del número de WhatsApp en Meta (solo dígitos; no es el teléfono). Solo se usa con WHATSAPP_SEND_READY = "1". */
     WHATSAPP_PHONE_NUMBER_ID?: string;
     /** Línea pública para que el tendero envíe su código. No es el identificador interno de Meta. */

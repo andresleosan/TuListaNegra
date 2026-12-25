@@ -39,6 +39,21 @@ const HORA = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour
 
 export function Puente() {
   const [carga, setCarga] = useState<Carga>({ tipo: 'cargando' });
+  const [saludo, setSaludo] = useState('');
+  async function saludar() {
+    if (saludo) return;
+    setSaludo('Enviando…');
+    try {
+      const r = await api<PruebaPuente>('/superadmin/puente/saludo', { metodo: 'POST', cuerpo: {} });
+      if (r.resultado === 'enviada') setSaludo('Meta aceptó el saludo. Revisa en WhatsApp si llegó.');
+      else if (r.resultado === 'rechazada') setSaludo('Meta rechazó el saludo. Revisa la configuración en Meta.');
+      else setSaludo('No pudimos confirmar el envío. Revisa tu WhatsApp.');
+    } catch (e) {
+      setSaludo(e instanceof ErrorApi && e.error === 'saludo_utilizado'
+        ? 'Ya se intentó enviar el saludo privado. Revisa tu WhatsApp.'
+        : 'No pudimos confirmar el envío. Revisa tu WhatsApp.');
+    }
+  }
   // `enSilencio`: tras una prueba se actualizan las cifras sin quitar de la pantalla su resultado (ni cambiarlo por un error).
   const cargar = useCallback((enSilencio = false) => {
     let vigente = true;
@@ -74,7 +89,7 @@ export function Puente() {
       )}
       {carga.tipo === 'lista' && (
         <div className="consola__puente">
-          <Estado datos={carga.datos}>
+          <Estado datos={carga.datos} saludo={saludo} saludar={saludar}>
             {carga.datos.configuracion.simulador || (carga.datos.configuracion.envio_real && carga.datos.salud !== 'sin_configurar') ? (
               <Prueba alEnviar={() => cargar(true)} />
             ) : (
@@ -94,13 +109,23 @@ export function Puente() {
 }
 
 /** `children`: el envío de prueba, que va después del último evento y antes de las cuentas (mismo orden en pantalla y al tabular). */
-function Estado({ datos: d, children }: { datos: EstadoPuente; children: ReactNode }) {
+function Estado({ datos: d, children, saludo, saludar }: { datos: EstadoPuente; children: ReactNode; saludo: string; saludar: () => void }) {
   const c = d.configuracion;
   const h = d.ultimas_24h;
   const apagado = !c.envio_real && !c.simulador;
+  const privado = apagado && c.saludo_privado;
   return (
     <>
-      {apagado && <PruebaMeta />}
+      {privado ? (
+        <section className="consola__bloque consola__bloque--prueba" aria-labelledby="pue-saludo">
+          <Tarjeta>
+            <h2 id="pue-saludo">Prueba privada desde TuListaNegra</h2>
+            <p>Solo puedes enviar un saludo al único destinatario verificado en Meta. El bot sigue apagado.</p>
+            <Boton onClick={saludar} disabled={!!saludo}>Enviar saludo privado</Boton>
+            <p role="status">{saludo}</p>
+          </Tarjeta>
+        </section>
+      ) : apagado && <PruebaMeta />}
       {d.meta && (
         <section className="consola__bloque consola__bloque--cuentas" aria-labelledby="pue-meta">
           <Tarjeta>
@@ -166,7 +191,7 @@ function Estado({ datos: d, children }: { datos: EstadoPuente; children: ReactNo
         </Tarjeta>
       </section>
 
-      {children}
+      {!privado && children}
 
       <section className="consola__bloque consola__bloque--cuentas" aria-labelledby="pue-24h">
         <Tarjeta>
