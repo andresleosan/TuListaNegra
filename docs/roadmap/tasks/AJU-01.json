@@ -25,7 +25,8 @@
     "2026-11-14: pnpm exec vitest run src/worker/rutas/cobros.test.ts → pasa: los ajustes se guardan y aparecen en el texto del cobro («Puede pagar así: …») y en el estado EN_MORA al bajar los días de alerta; cambiar una cosa no pisa las otras; valores inválidos → 400 sin cambiar nada; plan, fechas y nombre no se cambian por aquí; vencida → 403. La ruta nueva tiene su ataque en aislamiento.test.ts.",
     "2026-11-14: e2e/ajustes.spec.ts: guardar, recargar y ver los valores (también en GET /api/negocio); error junto al campo con días = 0. Los medios de pago guardados por PATCH /api/negocio salen en la tirilla (e2e/ficha.spec.ts) y en el texto del cobro (cobros.test.ts; el e2e de cobro real cayó fuera de horario). Capturas docs/roadmap/evidencia/ajustes-360.png, ajustes-1280.png.",
     "Arreglo al integrar: el texto del cobro ahora siempre lleva un punto tras los medios de pago (src/shared/cobro.ts, prueba nueva en cobro.test.ts).",
-    "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil)."
+    "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil).",
+    "2026-12-25 · Se verifica el estado del negocio al navegar a Suscripción desde una tienda vencida en Ajustes. La prueba conserva el estado de solo consulta durante ese recorrido."
   ],
-  "actualizado": "2026-11-14"
+  "actualizado": "2026-12-25"
 }

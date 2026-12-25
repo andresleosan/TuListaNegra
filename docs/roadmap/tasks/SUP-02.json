@@ -26,7 +26,8 @@
     "pnpm exec vitest run src/worker/rutas/superadmin.test.ts → pasa por la API: aprobar pasa el negocio de GRACE_UNLOCK_24H a ACTIVE con contadores en 0; rechazar exige motivo, vuelve a EXPIRED_READONLY y el dueño ve el motivo en GET /api/suscripcion; el siguiente pago tras un rechazo no desbloquea; el superadministrador ve la captura (bytes idénticos) y otro tendero recibe 403/404.",
     "El control de acceso de estas rutas lo cubre el recorrido de superadmin.test.ts, que las toma del enrutador.",
     "2026-11-14: e2e/consola.spec.ts: ver la captura, rechazar sin motivo → error junto al campo, con motivo sale de la bandeja; aprobar otro pago → sale. Alertas de monto/referencia con respuesta simulada (no hay OCR en local). Capturas docs/roadmap/evidencia/consola-pagos-360.png, consola-pagos-alertas-1280.png.",
-    "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil)."
+    "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil).",
+    "2026-12-25 · Se revisó la misma captura desde dos sesiones. La segunda informa que ya estaba revisada y mantiene la primera decisión y su motivo. Solo se informa del fin de un desbloqueo si lo hubo. Ver consola.spec.ts y suscripcion.spec.ts."
   ],
-  "actualizado": "2026-11-14"
+  "actualizado": "2026-12-25"
 }

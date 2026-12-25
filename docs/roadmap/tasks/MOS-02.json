@@ -22,7 +22,8 @@
   "nextStep": "",
   "evidencia": [
     "2026-11-14: e2e/mostrador.spec.ts cuenta los toques a 360 px: Fiar → «+5.000» → «Fiar $ 5.000» = 3 y el saldo se actualiza; abonar con enlace a /deudor/<id>?recibo=mov_…; pasar el tope muestra la alerta y solo fía al confirmar; tienda sin permiso de escribir solo consulta. Capturas docs/roadmap/evidencia/mostrador-fiar-360.png, mostrador-tope-360.png, mostrador-abono-360.png.",
-    "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil)."
+    "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil).",
+    "2026-12-25 · El tope explícito de cero se conserva. Un monto sobre el máximo, negativo o con centavos se rechaza. Al pegar una suma en formato colombiano se respetan los miles y ,00. Al recibir un conflicto por un abono desde otra pestaña se actualizan la fila, el botón Todo y la cifra del aviso de comprobante. Cubierto en dinero.test.ts y mostrador.spec.ts."
   ],
-  "actualizado": "2026-11-14"
+  "actualizado": "2026-12-25"
 }

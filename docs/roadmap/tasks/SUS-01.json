@@ -22,7 +22,8 @@
     "Decisión del subagente, aceptada: sin Content-Length → 411 (no se lee a memoria un cuerpo de tamaño desconocido). No comprobado en Cloudflare real (todo en workerd local).",
     "2026-11-14: e2e/suscripcion.spec.ts: pases del servidor; sin cuentas configuradas lo dice y no ofrece subir; .txt y > 2 MB rechazados en el navegador; texto renombrado a .png → 400 real junto al campo; PNG válido → pendiente (comprobado por la API); segundo pago → 409 real explicado. Capturas docs/roadmap/evidencia/suscripcion-360.png, suscripcion-1280.png, suscripcion-error-360.png, suscripcion-pendiente-360.png. La captura la ve el superadministrador en la bandeja (e2e/consola.spec.ts).",
     "Las cuentas de pago se simularon con page.route (PAYMENT_ACCOUNTS_JSON no está en local; las reales son de la cola del dueño).",
-    "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil)."
+    "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil).",
+    "2026-12-25 · Un tendero sube la captura, la consola la rechaza con motivo, el tendero envía otra y la consola la aprueba. El vencimiento suma los siete días una vez. Se puede consultar el estado sin recargar la página. Tras una interrupción de red se exige volver a elegir la foto si el campo se vació. Cuentas bancarias ficticias en el simulador."
   ],
-  "actualizado": "2026-11-14"
+  "actualizado": "2026-12-25"
 }

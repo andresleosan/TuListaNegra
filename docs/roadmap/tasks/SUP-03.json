@@ -26,7 +26,8 @@
     "Cortesía +3/+7/+15/+30 desde ahora si está vencido o sumados al vencimiento si está activo; otros valores → 400. Cada una de las cinco acciones sin motivo → 400 sin tocar el negocio ni la auditoría; con motivo → una fila de auditoría con actor, negocio y detalle. Negocio o acción inexistente → 404 sin auditoría.",
     "Decisión (fuente B2): marcar gratis empieza un ciclo de cuotas (contadores a 0) solo la primera vez; volver a marcar no los reinicia.",
     "2026-11-14: e2e/consola.spec.ts: buscar la tienda, +7 días sin motivo → error, con motivo cambia el vencimiento; marcar gratis → sellos Activo y Gratis, «Sin vencimiento». Capturas docs/roadmap/evidencia/consola-negocios-360.png, consola-negocios-1280.png. Suspender, reactivar y reiniciar usan el mismo código; su lógica está probada en el servidor.",
-    "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil)."
+    "2026-11-14: lote verificado: pnpm test (719 pruebas, 31 archivos), pnpm typecheck, pnpm build y pnpm check:release en verde; recorrido e2e completo (todas las pantallas, 360 y 1280 px, base local nueva) → 16 pasan, 2 saltadas por diseño (rechazos del alta solo en móvil).",
+    "2026-12-25 · Consola y tienda abiertas en sesiones independientes. Probados búsqueda, días de cortesía, alta y retiro de gratuidad, reinicio de cuotas, suspensión y reactivación. La tienda actualiza sus permisos al navegar o recuperar el foco."
   ],
-  "actualizado": "2026-11-14"
+  "actualizado": "2026-12-25"
 }
