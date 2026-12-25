@@ -35,8 +35,11 @@ export async function indicadores(env: Env, ahora = Date.now()) {
 
   const cuenta = { total: 0, prueba: 0, activos: { PASS_7D: 0, PASS_15D: 0, PASS_30D: 0, otros: 0 }, gratis: 0, desbloqueo: 0, vencidos: 0, suspendidos: 0 };
   const consumo = { ocr: 0, ia: 0, cobros: 0 };
+  let base = 0;
   for (const n of negocios!.results as Fila[]) {
     cuenta.total++;
+    // Para la conversión, la cortesía se excluye aunque la suspensión gane en el conteo por estado.
+    if (n.free_forever_at === null) base++;
     consumo.ocr += n.ai_ocr_used_count;
     consumo.ia += n.ai_chat_used_count;
     consumo.cobros += n.wa_reminders_used_count;
@@ -51,8 +54,6 @@ export async function indicadores(env: Env, ahora = Date.now()) {
   }
 
   const p = pagos!.results[0] as { ingresos_mes_cop: number; pagos_mes: number; pagos_pendientes: number; negocios_que_pagaron: number };
-  // Conversión de prueba a pago: de los negocios que no son de cortesía, cuántos han pagado al menos un pase.
-  const base = cuenta.total - cuenta.gratis;
   return {
     negocios: cuenta,
     ingresos_mes_cop: p.ingresos_mes_cop, // solo pagos confirmados; las cuentas gratis no suman

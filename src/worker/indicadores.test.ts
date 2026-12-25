@@ -53,7 +53,7 @@ test('base conocida: negocios por estado, ingresos del mes, conversión y consum
     ingresos_mes_cop: 14_900 + 49_900,
     pagos_mes: 2,
     pagos_pendientes: 2,
-    conversion: { pagaron: 3, base: 11, porcentaje: 27.3 },
+    conversion: { pagaron: 3, base: 10, porcentaje: 30 },
     consumo: { ocr: 10, ia: 100, cobros: 20 },
   });
 });
@@ -73,4 +73,16 @@ test('un negocio que pagó y hoy es gratis no cuenta en la conversión: su base 
   const r = await indicadores(env, AHORA);
   expect(r.conversion).toEqual({ pagaron: 0, base: 1, porcentaje: 0 });
   expect(r.ingresos_mes_cop).toBe(14_900); // el dinero que entró sí cuenta
+});
+
+test('suspender una cuenta gratis cambia su estado, pero no la conversión de las demás tiendas', async () => {
+  await sembrarNegocio('pago');
+  await pago('pay_1', 'bus_pago', 'PAID', 14_900, AHORA - HORA);
+  await sembrarNegocio('cortesia', { free_forever_at: AHORA - DIA });
+  const antes = await indicadores(env, AHORA);
+  expect(antes.conversion).toEqual({ pagaron: 1, base: 1, porcentaje: 100 });
+  await env.DB.prepare("UPDATE businesses SET suspended_at = ? WHERE id = 'bus_cortesia'").bind(AHORA).run();
+  const despues = await indicadores(env, AHORA);
+  expect(despues.negocios).toMatchObject({ total: 2, gratis: 0, suspendidos: 1 });
+  expect(despues.conversion).toEqual(antes.conversion);
 });

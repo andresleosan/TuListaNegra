@@ -51,18 +51,22 @@ export function Pagos() {
   };
 
   async function revisar(pago: Pago, accion: 'aprobar' | 'rechazar', motivo: string) {
+    const yaRevisado = (aprobado: boolean) =>
+      quitar(pago.id, `El pago de ${pago.negocio} ya estaba revisado (${aprobado ? 'aprobado' : 'rechazado'}). Lo quitamos de la bandeja.`);
     try {
-      await api(`/superadmin/pagos/${encodeURIComponent(pago.id)}/${accion}`, { metodo: 'POST', cuerpo: accion === 'aprobar' ? { nota: motivo || null } : { motivo } });
+      const { aplicado } = await api<{ aplicado: boolean }>(`/superadmin/pagos/${encodeURIComponent(pago.id)}/${accion}`, { metodo: 'POST', cuerpo: accion === 'aprobar' ? { nota: motivo || null } : { motivo } });
+      // Una revisión repetida devuelve 200, pero conserva la decisión y la nota originales.
+      if (!aplicado) return yaRevisado(accion === 'aprobar');
       quitar(
         pago.id,
         accion === 'aprobar'
           ? `Aprobado: ${pago.negocio} quedó con su pase de ${pago.days_to_add} días.`
-          : `Rechazado: ${pago.negocio} verá el motivo en su app y su desbloqueo terminó.`,
+          : `Rechazado: ${pago.negocio} verá el motivo en su app.${pago.grace_started_at !== null ? ' Su desbloqueo terminó.' : ''}`,
       );
     } catch (e) {
       // Otra persona (u otra pestaña) ya lo revisó: no queda nada que hacer con él aquí.
       if (e instanceof ErrorApi && e.error === 'ya_revisado') {
-        return quitar(pago.id, `El pago de ${pago.negocio} ya estaba revisado (${e.datos.status === 'PAID' ? 'aprobado' : 'rechazado'}). Lo quitamos de la bandeja.`);
+        return yaRevisado(e.datos.status === 'PAID');
       }
       throw e;
     }

@@ -2,7 +2,7 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { VERSIONES_ALTA } from '../src/shared/legal';
 import { expect, type Page, test } from '@playwright/test';
-import { captura, entrar, sinDesborde, SUFIJO, tiendaNueva, tokenComo, uidDe, whatsappEntrante } from './ayudas';
+import { apiComo, captura, entrar, sinDesborde, SUFIJO, tiendaNueva, tokenComo, uidDe, whatsappEntrante } from './ayudas';
 
 /** PNG válido en escala de grises con renglones negros, para que la captura se vea como un comprobante. */
 function pngDePrueba(ancho = 120, alto = 200): Buffer {
@@ -106,7 +106,7 @@ test('consola: bandeja de pagos, negocios e indicadores; un tendero no entra', a
   await fila.getByLabel('Motivo del rechazo').fill('El pago no aparece en la cuenta');
   await fila.getByRole('button', { name: 'Sí, rechazar' }).click();
   await expect(fila).toHaveCount(0);
-  await expect(page.getByText(`Rechazado: ${tienda} verá el motivo`)).toBeVisible();
+  await expect(page.getByText(`Rechazado: ${tienda} verá el motivo en su app.`, { exact: true })).toBeVisible();
 
   // Tras el rechazo sube otra captura; esta se aprueba.
   await subirPago(page, uidTienda);
@@ -220,4 +220,56 @@ test('consola: bandeja de pagos, negocios e indicadores; un tendero no entra', a
   // Ni tokens ni datos de negocios en el almacenamiento persistente del navegador.
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   expect(errores).toEqual([]);
+});
+
+test('consola: un pago ya rechazado mantiene su motivo y suspender una tienda gratis no altera la conversión', async ({ page, context }, info) => {
+  const movil = info.project.name === 'movil-360';
+  await context.setExtraHTTPHeaders({ 'CF-Connecting-IP': `198.19.249.${1 + Number(SUFIJO) % 254}` });
+  const clave = `revision_${info.project.name}`;
+  const tienda = `Mercado ${SUFIJO} ${info.project.name}`;
+  const uidTienda = uidDe(clave);
+  const admin = uidDe(`admin_${clave}`);
+  await tiendaNueva(page, clave, movil ? '374' : '375', tienda);
+  await subirPago(page, uidTienda);
+  await page.getByRole('button', { name: 'Salir', exact: true }).click();
+  await entrar(page, 'admin@ejemplo.test', admin);
+  await expect(page.getByRole('heading', { name: 'Crea tu tienda' })).toBeVisible();
+  await page.goto('/superadmin/pagos');
+  const fila = page.getByRole('listitem').filter({ hasText: tienda });
+  await fila.getByRole('button', { name: 'Rechazar' }).click();
+  await fila.getByLabel('Motivo del rechazo').fill('La referencia no coincide');
+  // En otra pestaña la misma captura ya salió de pendientes con otro motivo.
+  const { pago_pendiente } = await apiComo(page, uidTienda, '/suscripcion');
+  const motivo = 'No se encontró el depósito';
+  await comoAdmin(page, admin, `/superadmin/pagos/${pago_pendiente.id}/rechazar`, 'POST', { motivo });
+  await fila.getByRole('button', { name: 'Sí, rechazar' }).click();
+  await expect(fila).toHaveCount(0);
+  expect((await apiComo(page, uidTienda, '/suscripcion')).ultimo_revisado.review_note).toBe(motivo);
+  await expect(page.getByText(`El pago de ${tienda} ya estaba revisado (rechazado)`, { exact: false })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Negocios' }).click();
+  await page.getByLabel('Buscar negocio').fill(tienda);
+  await page.getByRole('button', { name: 'Buscar' }).click();
+  await expect(page.getByText(`1 negocio con «${tienda}»`)).toBeVisible();
+  const cambiar = async (accion: string) => {
+    await fila.getByRole('button', { name: accion, exact: true }).click();
+    await fila.getByLabel('Motivo').fill('Comprobación de acceso');
+    await fila.getByRole('button', { name: `Sí, ${accion.toLowerCase()}`, exact: true }).click();
+    await expect(fila.getByRole('form')).toHaveCount(0);
+  };
+  await cambiar('Marcar gratis');
+  const antes = await comoAdmin(page, admin, '/superadmin/indicadores');
+  await cambiar('Suspender');
+  await expect(fila.locator('.sello')).toHaveText(['Suspendido', 'Gratis']);
+  expect(await apiComo(page, uidTienda, '/negocio')).toMatchObject({ estado: 'SUSPENDED_BY_ADMIN', permisos: { ver: false, escribir: false } });
+  const despues = await comoAdmin(page, admin, '/superadmin/indicadores');
+  expect(despues.conversion).toEqual(antes.conversion);
+  expect(despues.negocios.suspendidos).toBe(antes.negocios.suspendidos + 1);
+  await cambiar('Reactivar');
+  await expect(fila.locator('.sello')).toHaveText(['Activo', 'Gratis']);
+  await cambiar('Reiniciar contadores');
+  await cambiar('Quitar gratis');
+  await expect(fila.locator('.sello')).toHaveText(['En prueba']);
+  expect(await apiComo(page, uidTienda, '/negocio')).toMatchObject({ estado: 'TRIAL', gratis: false, permisos: { ver: true, escribir: true }, usados: { ocr: 0, ia: 0, cobros: 0 } });
+  await sinDesborde(page);
 });
