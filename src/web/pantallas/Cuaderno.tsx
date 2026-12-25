@@ -1,7 +1,7 @@
 // Migrador de cuadernos (IAS-04): foto → tabla de nombre, apodo y saldo que el tendero corrige mirando la foto → importar.
 // Leer la foto no escribe nada en el libro (A1.3): los deudores solo entran al tocar «Sí, pasar a mi libro».
 import { type FormEvent, useEffect, useState } from 'react';
-import { aPesos, formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
+import { aPesos, editarPesos, ERROR_PESOS, formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
 import { api, apiArchivo, ErrorApi, type Negocio } from '../api';
 import { refrescarCartera } from '../cartera';
 import { Enlace } from '../ruta';
@@ -21,13 +21,13 @@ const MAX_RENGLONES = 60;
 type Lectura = 'leida' | 'apagada' | 'fallida' | 'sin_cuota';
 /** `POST /api/cuadernos/fotos`. */
 type Subida = { foto: string; lectura: Lectura; filas: { full_name: string; alias_reference: string | null; saldo_cop: number }[]; mensaje?: string };
-type Renglon = { id: number; nombre: string; apodo: string; saldo: number };
+type Renglon = { id: number; nombre: string; apodo: string; saldo: string };
 type ErroresRenglon = { nombre?: string; saldo?: string };
 type Importado = { id: string; unique_code: string; full_name: string; alias_reference: string | null; current_balance_cop: number };
 type Paso = 'foto' | 'tabla' | 'confirmar' | 'listo';
 
 let siguienteId = 0;
-const renglon = (nombre = '', apodo = '', saldo = 0): Renglon => ({ id: ++siguienteId, nombre, apodo, saldo });
+const renglon = (nombre = '', apodo = '', saldo = 0): Renglon => ({ id: ++siguienteId, nombre, apodo, saldo: saldo ? miles(saldo) : '' });
 
 const comoError = (e: unknown) => (e instanceof ErrorApi ? e : new ErrorApi(0, 'error_desconocido'));
 /** `5.000` sin el signo: lo que se ve dentro del campo de saldo. */
@@ -45,12 +45,13 @@ function revisarFoto(archivo: File | null): string | null {
 
 /** Lo mismo que exige el servidor a cada fila: nombre de 1 a 80 letras y saldo entero de $ 1 al máximo. */
 function revisarRenglon(r: Renglon): ErroresRenglon {
+  const saldo = aPesos(r.saldo);
   return {
     nombre: r.nombre.trim() ? undefined : 'Escribe el nombre o el apodo, como sale en tu cuaderno.',
     saldo:
-      r.saldo <= 0
+      Number.isNaN(saldo) ? ERROR_PESOS : saldo <= 0
         ? 'Escribe cuánto debe. Si ya no debe nada, quita este renglón.'
-        : r.saldo > MONTO_MAXIMO_COP
+        : saldo > MONTO_MAXIMO_COP
           ? `El máximo es ${formatoCOP(MONTO_MAXIMO_COP)}. Revisa los ceros.`
           : undefined,
   };
@@ -183,7 +184,7 @@ export function Cuaderno({ negocio }: { negocio: Negocio }) {
   };
 
   const cambiar = (id: number, campo: 'nombre' | 'apodo' | 'saldo', valor: string) => {
-    setRenglones((rs) => rs.map((r) => (r.id === id ? { ...r, [campo]: campo === 'saldo' ? aPesos(valor) : valor } : r)));
+    setRenglones((rs) => rs.map((r) => (r.id === id ? { ...r, [campo]: valor } : r)));
     if (campo !== 'apodo') setErrores((es) => ({ ...es, [id]: { ...es[id], [campo]: undefined } }));
   };
 
@@ -207,7 +208,7 @@ export function Cuaderno({ negocio }: { negocio: Negocio }) {
         cuerpo: {
           foto: subida!.foto,
           request_id: solicitud,
-          filas: renglones.map((r) => ({ full_name: r.nombre.trim(), alias_reference: r.apodo.trim() || undefined, saldo_cop: r.saldo })),
+          filas: renglones.map((r) => ({ full_name: r.nombre.trim(), alias_reference: r.apodo.trim() || undefined, saldo_cop: aPesos(r.saldo) })),
         },
       });
       await refrescarCartera().catch(() => {});
@@ -220,7 +221,7 @@ export function Cuaderno({ negocio }: { negocio: Negocio }) {
     }
   }
 
-  const total = renglones.reduce((suma, r) => suma + r.saldo, 0);
+  const total = renglones.reduce((suma, r) => suma + aPesos(r.saldo), 0);
   const conError = renglones.filter((r) => errores[r.id]?.nombre || errores[r.id]?.saldo).length;
   const numero = (i: number) => String(i + 1).padStart(2, '0');
 
@@ -308,8 +309,8 @@ export function Cuaderno({ negocio }: { negocio: Negocio }) {
                           etiqueta="Debe"
                           inputMode="numeric"
                           autoComplete="off"
-                          value={r.saldo ? miles(r.saldo) : ''}
-                          onChange={(e) => cambiar(r.id, 'saldo', e.target.value)}
+                          value={r.saldo}
+                          onChange={(e) => cambiar(r.id, 'saldo', editarPesos(e.target.value, r.saldo, e.nativeEvent as InputEvent))}
                           error={errores[r.id]?.saldo}
                         />
                       </div>
@@ -349,7 +350,9 @@ export function Cuaderno({ negocio }: { negocio: Negocio }) {
 
               <div className="cua__total">
                 <p role="status">
-                  Vas a pasar <strong>{deudores(renglones.length)}</strong> por <Monto valor={total} />
+                  {Number.isSafeInteger(total)
+                    ? <>Vas a pasar <strong>{deudores(renglones.length)}</strong> por <Monto valor={total} /></>
+                    : 'Revisa los saldos para calcular el total.'}
                 </p>
                 {conError > 0 && (
                   <p className="campo__error" role="alert">
@@ -383,7 +386,7 @@ export function Cuaderno({ negocio }: { negocio: Negocio }) {
                     {r.nombre.trim()}
                     {r.apodo.trim() && <span className="cua__apodo-texto">{r.apodo.trim()}</span>}
                   </span>
-                  <Monto valor={r.saldo} />
+                  <Monto valor={aPesos(r.saldo)} />
                 </li>
               ))}
             </ol>

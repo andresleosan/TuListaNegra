@@ -10,6 +10,24 @@ export function formatoCOP(valor: number): string {
 /** Tope razonable para cualquier monto que entra al sistema (B5): cien millones de pesos. */
 export const MONTO_MAXIMO_COP = 100_000_000;
 
-/** Acepta pesos con separadores de miles. Las 15 cifras significativas caben en un entero exacto
- * y dejan visibles los ceros de más para rechazar el monto. Cortar en 9 convertía mil millones en cien. */
-export const aPesos = (texto: string) => Number(texto.replace(/\D/g, '').replace(/^0+/, '').slice(0, 15));
+export const ERROR_PESOS = 'Escribe pesos enteros sin signo ni centavos. Ejemplo: 5.000.';
+
+/** El formato colombiano admite puntos de miles y, al pegar un valor, centavos iguales a cero. */
+export function aPesos(texto: string): number {
+  const limpio = texto.trim();
+  if (!limpio) return 0;
+  const partes = /^\$?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,00)?$/.exec(limpio);
+  return partes ? Number(partes[1]!.replaceAll('.', '')) : NaN;
+}
+
+/** Al teclear o borrar un dígito, los puntos automáticos pueden quedar desplazados.
+ * Un texto pegado se valida completo. El texto inválido sigue visible para corregirlo. */
+export function editarPesos(texto: string, anterior: string, cambio: { inputType?: string; data?: string | null }): string {
+  const tecla = cambio.inputType === 'insertText' && /^\d$/.test(cambio.data ?? '');
+  const borrar = cambio.inputType?.startsWith('delete');
+  const reagrupa = (tecla || borrar) && anterior.includes('.') && Number.isSafeInteger(aPesos(anterior));
+  const entrada = reagrupa ? texto.replaceAll('.', '') : texto;
+  if (!entrada.trim()) return '';
+  const monto = aPesos(entrada);
+  return Number.isSafeInteger(monto) ? formatoCOP(monto).slice(2) : texto;
+}

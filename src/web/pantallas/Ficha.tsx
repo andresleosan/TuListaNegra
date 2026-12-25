@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { type DeudorDetalle, TIPOS_DOCUMENTO } from '../../shared/deudor';
-import { formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
+import { aPesos, ERROR_PESOS, formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
 import { errorTelefono, formatoTelefono, normalizarTelefono, partirTelefono } from '../../shared/telefono';
 import { type AbonoRevisado, api, type EnvioDeudor, ErrorApi, type Negocio } from '../api';
 import { refrescarCartera } from '../cartera';
@@ -153,8 +153,9 @@ function revisar(f: Formulario): Errores {
   const doc = f.doc_number.replace(/[\s.-]/g, '');
   if (doc && !/^[0-9A-Za-z]{4,15}$/.test(doc)) e.doc_number = 'Escribe entre 4 y 15 letras o números, sin puntos.';
   if (doc && !f.doc_type) e.doc_type = 'Elige el tipo de documento.';
-  const tope = f.credit_limit_cop.replace(/\D/g, '');
-  if (tope && Number(tope) > MONTO_MAXIMO_COP) e.credit_limit_cop = `El tope máximo es ${formatoCOP(MONTO_MAXIMO_COP)}.`;
+  const tope = aPesos(f.credit_limit_cop);
+  if (Number.isNaN(tope)) e.credit_limit_cop = ERROR_PESOS;
+  else if (tope > MONTO_MAXIMO_COP) e.credit_limit_cop = `El tope máximo es ${formatoCOP(MONTO_MAXIMO_COP)}.`;
   return e;
 }
 
@@ -180,7 +181,7 @@ function Editar({ deudor, paisPorDefecto, alGuardar, alCancelar }: { deudor: Deu
     const primero = Object.keys(hallados)[0];
     if (primero) return void document.getElementById(`ficha-${primero}`)?.focus();
     const doc = f.doc_number.replace(/[\s.-]/g, '');
-    const tope = f.credit_limit_cop.replace(/\D/g, '');
+    const tope = f.credit_limit_cop.trim() ? aPesos(f.credit_limit_cop) : null;
     setEnviando(true);
     setFallo(null);
     try {
@@ -193,7 +194,7 @@ function Editar({ deudor, paisPorDefecto, alGuardar, alCancelar }: { deudor: Deu
             whatsapp_phone: f.whatsapp_phone.trim() ? normalizarTelefono(f.pais, f.whatsapp_phone) : null,
             doc_type: doc ? f.doc_type : null,
             doc_number: doc || null,
-            credit_limit_cop: tope ? Number(tope) : null,
+            credit_limit_cop: tope,
           },
         }),
       );

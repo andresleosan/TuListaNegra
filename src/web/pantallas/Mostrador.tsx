@@ -3,7 +3,7 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { buscar, buscarCandidatos } from '../../shared/buscar';
 import { type DeudorResumen, estadoDeudor } from '../../shared/deudor';
-import { aPesos, formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
+import { aPesos, editarPesos, ERROR_PESOS, formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
 import { type AbonoPendiente, api, ErrorApi, type Negocio } from '../api';
 import { refrescarCartera, useCartera } from '../cartera';
 import { Enlace } from '../ruta';
@@ -429,21 +429,23 @@ function AvisoTope({ tope, monto }: { tope: Tope; monto: number }) {
 /** Fiar o abonar a un deudor: montos rápidos, monto a mano y nota. Si el fiado pasa el tope, alerta roja y confirmar. */
 function Panel({ deudor: d, tipo, alCerrar, alTerminar }: { deudor: DeudorResumen; tipo: Tipo; alCerrar: () => void; alTerminar: (h: Hecho) => void }) {
   const fiar = tipo === 'FIADO';
-  const [monto, setMonto] = useState(0);
+  const [texto, setTexto] = useState('');
+  const monto = aPesos(texto);
   const [nota, setNota] = useState('');
   const { error, setError, fallo, enviando, topeCon, limpiar, anotar } = useAnotar(d, tipo, alTerminar);
 
   const saldo = d.current_balance_cop;
-  const tope = topeCon(monto);
+  const tope = monto > 0 && monto <= MONTO_MAXIMO_COP ? topeCon(monto) : null;
   const verbo = fiar ? 'Fiar' : 'Abonar';
 
-  const cambiar = (valor: number) => {
-    setMonto(valor);
+  const cambiar = (valor: string) => {
+    setTexto(valor);
     limpiar();
   };
 
   function enviar(e: FormEvent) {
     e.preventDefault();
+    if (Number.isNaN(monto)) return setError(ERROR_PESOS);
     if (monto <= 0) return setError(fiar ? 'Escribe cuánto le vas a fiar o toca un monto rápido.' : 'Escribe cuánto abona o toca un monto rápido.');
     if (monto > MONTO_MAXIMO_COP) return setError(`El monto máximo es ${formatoCOP(MONTO_MAXIMO_COP)}. Revisa los ceros.`);
     if (!fiar && monto > saldo) return setError(`Debe ${formatoCOP(saldo)}: no puede abonar más que eso. Toca «Todo» para saldar la cuenta.`);
@@ -463,12 +465,12 @@ function Panel({ deudor: d, tipo, alCerrar, alTerminar }: { deudor: DeudorResume
       </p>
       <div className="mostrador__rapidos" role="group" aria-label="Montos rápidos">
         {!fiar && (
-          <Boton variante="secundaria" onClick={() => cambiar(saldo)}>
+          <Boton variante="secundaria" onClick={() => cambiar(miles(saldo))}>
             Todo: {formatoCOP(saldo)}
           </Boton>
         )}
         {RAPIDOS.map((valor) => (
-          <Boton key={valor} variante="secundaria" onClick={() => cambiar(monto + valor)}>
+          <Boton key={valor} variante="secundaria" disabled={!Number.isSafeInteger(monto)} onClick={() => cambiar(miles(monto + valor))}>
             +{miles(valor)}
           </Boton>
         ))}
@@ -480,8 +482,8 @@ function Panel({ deudor: d, tipo, alCerrar, alTerminar }: { deudor: DeudorResume
         autoComplete="off"
         enterKeyHint="done"
         className="mostrador__monto"
-        value={monto ? miles(monto) : ''}
-        onChange={(e) => cambiar(aPesos(e.target.value))}
+        value={texto}
+        onChange={(e) => cambiar(editarPesos(e.target.value, texto, e.nativeEvent as InputEvent))}
         error={error}
       />
       <Campo etiqueta="Nota (opcional)" ayuda="Qué se llevó, para acordarse después." maxLength={140} value={nota} onChange={(e) => setNota(e.target.value)} />
@@ -489,7 +491,7 @@ function Panel({ deudor: d, tipo, alCerrar, alTerminar }: { deudor: DeudorResume
       {fallo && <Fallo fallo={fallo} />}
       <div className="mostrador__botones">
         <Boton type="submit" variante={tope ? 'peligro' : 'primaria'} disabled={enviando}>
-          {enviando ? 'Anotando…' : `${verbo}${monto ? ` ${formatoCOP(monto)}` : ''}${tope ? ' de todas formas' : ''}`}
+          {enviando ? 'Anotando…' : `${verbo}${monto && Number.isSafeInteger(monto) ? ` ${formatoCOP(monto)}` : ''}${tope ? ' de todas formas' : ''}`}
         </Boton>
         <Boton variante="secundaria" onClick={alCerrar}>
           Cancelar
@@ -739,7 +741,8 @@ function Propuesta({ deudor: d, tipo, monto, entendido, alCancelar, alTerminar }
 function NuevoDeudor({ inicial, alCrear, alCancelar }: { inicial: string; alCrear: (d: DeudorResumen) => void; alCancelar: () => void }) {
   const [nombre, setNombre] = useState(inicial);
   const [apodo, setApodo] = useState('');
-  const [tope, setTope] = useState<number>();
+  const [textoTope, setTextoTope] = useState('');
+  const tope = textoTope ? aPesos(textoTope) : undefined;
   const [errores, setErrores] = useState<{ nombre?: string; apodo?: string; tope?: string }>({});
   const [fallo, setFallo] = useState<ErrorApi | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -750,8 +753,8 @@ function NuevoDeudor({ inicial, alCrear, alCancelar }: { inicial: string; alCrea
       setErrores({ nombre: 'Escribe el nombre o el apodo con que lo conoces.' });
       return document.getElementById('mostrador-nombre')?.focus();
     }
-    if (tope !== undefined && tope > MONTO_MAXIMO_COP) {
-      setErrores({ tope: `El tope va de $ 0 a ${formatoCOP(MONTO_MAXIMO_COP)}. Revisa los ceros.` });
+    if (tope !== undefined && (Number.isNaN(tope) || tope > MONTO_MAXIMO_COP)) {
+      setErrores({ tope: Number.isNaN(tope) ? ERROR_PESOS : `El tope va de $ 0 a ${formatoCOP(MONTO_MAXIMO_COP)}. Revisa los ceros.` });
       return document.getElementById('mostrador-tope')?.focus();
     }
     setErrores({});
@@ -816,9 +819,9 @@ function NuevoDeudor({ inicial, alCrear, alCancelar }: { inicial: string; alCrea
           inputMode="numeric"
           autoComplete="off"
           className="mostrador__monto"
-          value={tope === undefined ? '' : miles(tope)}
+          value={textoTope}
           onChange={(e) => {
-            setTope(/\d/.test(e.target.value) ? aPesos(e.target.value) : undefined);
+            setTextoTope(editarPesos(e.target.value, textoTope, e.nativeEvent as InputEvent));
             if (errores.tope) setErrores((x) => ({ ...x, tope: undefined }));
           }}
           error={errores.tope}

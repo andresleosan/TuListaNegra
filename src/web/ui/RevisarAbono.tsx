@@ -1,7 +1,7 @@
 // Un comprobante que llegó por WhatsApp (WAP-06): la foto, el monto (editable) y Aprobar o Rechazar con confirmación.
 // El monto sugerido es el saldo del deudor (nadie leyó la imagen): el tendero lo ve junto a la foto antes de aprobar.
 import { type FormEvent, useEffect, useState } from 'react';
-import { aPesos, formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
+import { aPesos, editarPesos, ERROR_PESOS, formatoCOP, MONTO_MAXIMO_COP } from '../../shared/dinero';
 import { api, apiArchivo, type AbonoRevisado, ErrorApi } from '../api';
 import { Enlace } from '../ruta';
 import { Aviso } from './Aviso';
@@ -64,6 +64,7 @@ export function RevisarAbono({ abono, nombre, saldo, puedeEscribir, alRevisar, a
   const campo = `revisar-${abono.id}`;
 
   function revisarMonto(): string | null {
+    if (Number.isNaN(monto)) return ERROR_PESOS;
     if (monto <= 0) return 'Escribe cuánto pagó según la foto: un valor mayor que cero.';
     if (monto > MONTO_MAXIMO_COP) return `El monto máximo es ${formatoCOP(MONTO_MAXIMO_COP)}. Revisa los ceros.`;
     if (monto > saldo) return `Debe hoy ${formatoCOP(saldo)}: el abono no puede pasar de ahí.`;
@@ -119,7 +120,7 @@ export function RevisarAbono({ abono, nombre, saldo, puedeEscribir, alRevisar, a
               autoComplete="off"
               value={texto}
               onChange={(e) => {
-                setTexto(miles(aPesos(e.target.value)));
+                setTexto(editarPesos(e.target.value, texto, e.nativeEvent as InputEvent));
                 setError(null);
                 setConfirmar(null);
               }}
