@@ -86,10 +86,12 @@ export function Alta({ correo, alCrear, alRecargar, alSalir, esSuperadmin = fals
       <Hoja alSalir={alSalir}>
         <h1>Todavía no abrimos</h1>
         <Aviso titulo="TuListaNegra todavía no está abierta al público">
-          <p>Por ahora solo entran las tiendas invitadas a la prueba piloto{correo ? `, y ${correo} no está en la lista` : ''}.</p>
-          <p>Si te invitaron con otro correo, sal y entra con ese. Si creaste la cuenta con contraseña, abre primero el enlace de verificación que te llegó al correo.</p>
+          <p>Para crear una tienda necesitas una invitación al piloto y un correo verificado.</p>
+          <p>Si creaste tu cuenta con contraseña, abre el enlace de verificación que recibiste{correo ? <> en <strong>{correo}</strong></> : ''}. Luego vuelve al formulario e inténtalo de nuevo.</p>
+          <p>Si te invitaron con otro correo, sal y entra con ese.</p>
         </Aviso>
-        <Boton onClick={alSalir}>Salir y entrar con otro correo</Boton>
+        <Boton onClick={() => setFallo(null)}>Volver al formulario</Boton>
+        <Boton variante="secundaria" onClick={alSalir}>Salir y entrar con otro correo</Boton>
       </Hoja>
     );
   }
