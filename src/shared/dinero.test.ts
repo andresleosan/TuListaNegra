@@ -20,6 +20,15 @@ test('añadir o borrar un dígito vuelve a agrupar los miles sin interpretar el 
   expect(editarPesos('12.34', '', { inputType: 'insertText', data: '12.34' })).toBe('12.34');
 });
 
+test('escribir la coma y tres ceros no convierte una cantidad ambigua en otra válida', () => {
+  for (const entrada of ['5,000', '5.000,000']) {
+    let texto = '';
+    for (const data of entrada) texto = editarPesos(texto + data, texto, { inputType: 'insertText', data });
+    expect(texto).toBe(entrada);
+    expect(aPesos(texto)).toBeNaN();
+  }
+});
+
 test('el lector de montos respeta los miles, los ceros iniciales y los dígitos que superan el máximo', () => {
   expect(aPesos('')).toBe(0);
   expect(aPesos('0')).toBe(0);

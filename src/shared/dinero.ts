@@ -25,6 +25,8 @@ export function aPesos(texto: string): number {
 export function editarPesos(texto: string, anterior: string, cambio: { inputType?: string; data?: string | null }): string {
   const tecla = cambio.inputType === 'insertText' && /^\d$/.test(cambio.data ?? '');
   const borrar = cambio.inputType?.startsWith('delete');
+  // Conservar la coma al editar. Si se eliminase al teclear «5,00», el siguiente cero dejaría «50».
+  if ((tecla || borrar) && texto.includes(',')) return texto;
   const reagrupa = (tecla || borrar) && anterior.includes('.') && Number.isSafeInteger(aPesos(anterior));
   const entrada = reagrupa ? texto.replaceAll('.', '') : texto;
   if (!entrada.trim()) return '';

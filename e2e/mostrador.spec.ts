@@ -29,6 +29,11 @@ test('mostrador: conserva un tope de cero y rechaza montos grandes sin recortar 
   await expect(monto).toHaveValue('10.000');
   await monto.press('Backspace');
   await expect(monto).toHaveValue('1.000');
+  await monto.fill('');
+  await monto.pressSequentially('5,000');
+  await expect(monto).toHaveValue('5,000');
+  await cliente.getByRole('button', { name: 'Fiar', exact: true }).click();
+  await expect(monto).toHaveAccessibleDescription(/sin signo ni centavos/);
   for (const invalido of ['-500', '5.000,25', '500.50']) {
     await monto.fill(invalido);
     await cliente.getByRole('button', { name: 'Fiar', exact: true }).click();
