@@ -28,6 +28,10 @@ for (const ruta of ['wrangler.jsonc', 'dist/tulistanegra/wrangler.json']) {
     continue;
   }
   const contenido = leer(ruta);
+  // Al verificar el webhook Meta envía el token en la URL. El Worker debe omitir la consulta de los registros.
+  if (ruta.startsWith('dist/') && JSON.parse(contenido).observability?.redact_query_string !== true) {
+    fallos.push(`${ruta} debe omitir los parámetros de URL en los registros de Cloudflare.`);
+  }
   const prohibidas = contenido.match(/"TEST_[A-Z0-9_]*"/g);
   if (prohibidas) fallos.push(`${ruta} contiene configuración de pruebas: ${[...new Set(prohibidas)].join(', ')}.`);
   // WAP-01 (contrato-sarin.md, d.10): el secreto de desarrollo de WhatsApp (src/worker/test/whatsapp.ts y .dev.vars) empieza

@@ -17,7 +17,7 @@
     "superadmin"
   ],
   "criterio": "Muestra la salud del webhook y el último evento; el envío de prueba solo va al superadministrador.",
-  "hecho": "Consola → pestaña «Puente»: GET /api/superadmin/puente con la salud del webhook (sin_configurar / atencion / sin_eventos / ok, explicada en texto), presencia y formato de los valores en Cloudflare sin exponer su contenido, último evento firmado, último envío y cuentas de 24 h, sin secretos, teléfonos, textos ni ids. POST /api/superadmin/puente/prueba envía una plantilla de prueba SOLO al teléfono verificado de la tienda del propio superadministrador (por su uid de sesión; el cuerpo se ignora), una por minuto y 10 al día. Con el bot apagado la consola guía la prueba de Meta. Permite copiar la URL y, si falta el token de verificación, prepararlo localmente sin guardarlo ni remitirlo al servidor.",
+  "hecho": "Consola → pestaña «Puente»: GET /api/superadmin/puente con la salud del webhook (sin_configurar / atencion / sin_eventos / ok, explicada en texto), presencia y formato de los valores en Cloudflare sin exponer su contenido, último evento firmado, último envío y cuentas de 24 h, sin secretos, teléfonos, textos ni ids. POST /api/superadmin/puente/prueba envía una plantilla de prueba SOLO al teléfono verificado de la tienda del propio superadministrador (por su uid de sesión; el cuerpo se ignora), una por minuto y 10 al día. Con el bot apagado la consola guía la prueba de Meta. Permite copiar la URL y, si falta el token de verificación, prepararlo localmente sin guardarlo ni remitirlo al servidor. El Worker omite los parámetros de las URL en sus registros y trazas para proteger el reto de verificación de Meta.",
   "falta": "",
   "externalBlocker": "",
   "nextStep": "",
@@ -26,7 +26,8 @@
     "2026-11-14: revisión independiente (junto con el gateway real de Meta) sin hallazgos graves; arreglados con prueba: envíos sin confirmar cuentan para la salud, tope diario de pruebas; en el gateway: eventos de otro número de la misma cuenta de Meta descartados, valores de configuración recortados, file_size como texto, reto GET falla cerrado con 403.",
     "2026-11-14: verificado: pnpm test (1097 pruebas), pnpm typecheck, pnpm build, pnpm check:release y e2e completo en base nueva (26 pasan, 2 saltadas por diseño). No comprobado contra Meta real.",
     "2026-12-25 · Puente distingue la recepción apagada del alta de la URL. Indica el destino de la verificación, los campos por revisar y la URL del webhook. Las pruebas de estado no hacen solicitudes externas ni revelan secretos. No se verificó una cuenta real de Meta.",
-    "2026-12-25 · Por decisión del dueño el remitente inicial será el número de prueba de Meta. e2e/meta-prueba.spec.ts a 360 y 1280 px comprobó el enlace al panel, copia automática y manual, ocultación al reintentar, borrado, recarga y ausencia de envíos. La prueba real, la carga del secreto y la verificación en Meta corresponden al dueño."
+    "2026-12-25 · Por decisión del dueño el remitente inicial será el número de prueba de Meta. e2e/meta-prueba.spec.ts a 360 y 1280 px comprobó el enlace al panel, copia automática y manual, ocultación al reintentar, borrado, recarga y ausencia de envíos. La prueba real, la carga del secreto y la verificación en Meta corresponden al dueño.",
+    "2026-12-25 · El dueño pidió configurar Cloudflare y Meta. check:release falló al comprobar la versión anterior sin redact_query_string. Con la nueva configuración pasaron 1.226 pruebas, tipos, compilación y la validación de publicación. No cambia el envío ni la recepción."
   ],
   "actualizado": "2026-12-25"
 }

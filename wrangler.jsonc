@@ -22,7 +22,8 @@
     // Webhook público de WhatsApp, por IP. Holgado: Meta envía desde pocas IP y reintenta un 429.
     { "name": "LIMITE_WEBHOOK", "namespace_id": "1004", "simple": { "limit": 600, "period": 60 } }
   ],
-  "observability": { "enabled": true },
+  // El reto de Meta incluye hub.verify_token en la URL. Omitir parámetros en los registros y trazas del Worker.
+  "observability": { "enabled": true, "redact_query_string": true },
   // Interruptores (docs/spec/reglas.md, A3). Solo el dueño los enciende.
   "vars": {
     // Proyecto de Firebase de TuListaNegra (no es secreto: va en cada token). En local lo pisa .dev.vars con el simulador.
